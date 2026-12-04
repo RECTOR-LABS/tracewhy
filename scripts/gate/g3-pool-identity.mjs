@@ -38,8 +38,15 @@ if (!apiKey) {
 
 const pools = await cgFetch(POOLS_PATH, { apiKey });
 const poolsJson = pools.json ?? {};
-const poolRows = Array.isArray(poolsJson.data) ? poolsJson.data : [];
-const includedRows = Array.isArray(poolsJson.included) ? poolsJson.included : [];
+// Non-object rows are dropped at ingestion and counted, so downstream passes
+// never dereference null rows and every failure shape still yields evidence.
+const isObjectRow = (row) => row !== null && typeof row === 'object';
+const rawPoolRows = Array.isArray(poolsJson.data) ? poolsJson.data : [];
+const rawIncludedRows = Array.isArray(poolsJson.included) ? poolsJson.included : [];
+const poolRows = rawPoolRows.filter(isObjectRow);
+const includedRows = rawIncludedRows.filter(isObjectRow);
+const droppedNonObjectRows =
+  rawPoolRows.length - poolRows.length + (rawIncludedRows.length - includedRows.length);
 
 // The pool id is network-prefixed (`solana_<address>`; a hyphenated variant is
 // accepted for safety); the address field on attributes is the canonical
@@ -57,7 +64,7 @@ const poolAddress = (pool) => {
 
 // Relationship targets resolve against the `included` payload records.
 const includedById = new Map(includedRows.map((row) => [row.id, row]));
-const relationshipId = (pool, name) => pool.relationships?.[name]?.data?.id;
+const relationshipId = (pool, name) => pool?.relationships?.[name]?.data?.id;
 const includedAttributes = (pool, name) => includedById.get(relationshipId(pool, name))?.attributes ?? null;
 const includedType = (pool, name) => includedById.get(relationshipId(pool, name))?.type ?? null;
 
@@ -105,6 +112,7 @@ const evidence = {
   query_string_credentials_used: false,
   pools_status: pools.status,
   pools_page_count: poolRows.length,
+  dropped_non_object_rows: droppedNonObjectRows,
   pools_page_addresses: poolRows.map(poolAddress),
   pools_page_dex_ids: poolRows.map((pool) => ({
     address: poolAddress(pool),

@@ -1,7 +1,7 @@
 {
   "gate": "G3",
   "name": "pool-identity",
-  "checked_at": "2026-12-04T22:40:05.696Z",
+  "checked_at": "2026-12-04T23:06:55.946Z",
   "network": "solana",
   "target": {
     "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
@@ -15,6 +15,7 @@
   "query_string_credentials_used": false,
   "pools_status": 200,
   "pools_page_count": 20,
+  "dropped_non_object_rows": 0,
   "pools_page_addresses": [
     "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
     "C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz",
@@ -34,8 +35,8 @@
     "6sT1fW2omQZxvUVnfrqSULdrauZ7tGDgdBcZcZF3Fu73",
     "7qt1qBnQ5CNNpMH1no6jYAzuyazP5QWXsUZB7dot5kga",
     "BEsACCmWexHxALNXE66XWWm2U1BmK41p541uAPz8dKcA",
-    "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt",
-    "HHMcXebyUakhxnZavV9LBspv8SgsphoEbfhCjz8xPGe1"
+    "HHMcXebyUakhxnZavV9LBspv8SgsphoEbfhCjz8xPGe1",
+    "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt"
   ],
   "pools_page_dex_ids": [
     {
@@ -111,12 +112,12 @@
       "dex_id": "meteora_damm_v2"
     },
     {
-      "address": "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt",
-      "dex_id": "raydium"
-    },
-    {
       "address": "HHMcXebyUakhxnZavV9LBspv8SgsphoEbfhCjz8xPGe1",
       "dex_id": "meteora"
+    },
+    {
+      "address": "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt",
+      "dex_id": "raydium"
     }
   ],
   "dex_family_note": "CoinGecko records the classic Meteora DLMM family as dex id \"meteora\"; distinct ids exist for its newer Meteora products (\"meteora-damm-v2\", \"meteora-dbc\", \"meteora-dlmm-pro\"). On-chain DLMM program-owner confirmation of the target pool is gate G4.",
@@ -125,79 +126,79 @@
     "id": "solana_C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
     "type": "pool",
     "attributes": {
-      "base_token_price_usd": "0.2164702788",
-      "base_token_price_native_currency": "0.00355530561697453",
-      "quote_token_price_usd": "60.886166827936660766382165939999580981420695702",
+      "base_token_price_usd": "0.1954552006",
+      "base_token_price_native_currency": "0.00343080771808511",
+      "quote_token_price_usd": "56.01378394314592735838079121606501063933192959",
       "quote_token_price_native_currency": "1.0",
-      "base_token_price_quote_token": "0.003555305617",
-      "quote_token_price_base_token": "281.269771922",
+      "base_token_price_quote_token": "0.003430807718",
+      "quote_token_price_base_token": "291.476550763",
       "address": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
       "name": "JUP / SOL",
       "pool_created_at": "2024-03-19T03:11:43Z",
-      "token_price_usd": "0.2164702788",
-      "fdv_usd": "1485307657.43753",
-      "market_cap_usd": "718544777.110108",
+      "token_price_usd": "0.1954552006",
+      "fdv_usd": "1341113005.19639",
+      "market_cap_usd": "648787973.705601",
       "price_change_percentage": {
-        "m5": "-0.09",
-        "m15": "0.276",
-        "m30": "0.437",
-        "h1": "0.22",
-        "h6": "-1.43",
-        "h24": "-10.22"
+        "m5": "-0.82",
+        "m15": "1.095",
+        "m30": "-7.955",
+        "h1": "-9.31",
+        "h6": "-11.29",
+        "h24": "-17.95"
       },
       "transactions": {
         "m5": {
-          "buys": 39,
-          "sells": 1,
-          "buyers": 17,
-          "sellers": 1,
-          "unique_traders": 18
+          "buys": 11,
+          "sells": 15,
+          "buyers": 5,
+          "sellers": 8,
+          "unique_traders": 12
         },
         "m15": {
-          "buys": 89,
-          "sells": 31,
-          "buyers": 33,
-          "sellers": 10,
-          "unique_traders": 37
+          "buys": 63,
+          "sells": 94,
+          "buyers": 21,
+          "sellers": 36,
+          "unique_traders": 50
         },
         "m30": {
-          "buys": 90,
-          "sells": 31,
-          "buyers": 34,
-          "sellers": 10,
-          "unique_traders": 38
+          "buys": 223,
+          "sells": 254,
+          "buyers": 59,
+          "sellers": 68,
+          "unique_traders": 97
         },
         "h1": {
-          "buys": 107,
-          "sells": 84,
-          "buyers": 38,
-          "sellers": 21,
-          "unique_traders": 51
+          "buys": 313,
+          "sells": 285,
+          "buyers": 81,
+          "sellers": 72,
+          "unique_traders": 120
         },
         "h6": {
-          "buys": 601,
-          "sells": 318,
-          "buyers": 108,
-          "sellers": 74,
-          "unique_traders": 149
+          "buys": 735,
+          "sells": 549,
+          "buyers": 133,
+          "sellers": 118,
+          "unique_traders": 200
         },
         "h24": {
-          "buys": 1421,
-          "sells": 1130,
-          "buyers": 220,
-          "sellers": 185,
-          "unique_traders": 331
+          "buys": 1603,
+          "sells": 1345,
+          "buyers": 240,
+          "sellers": 214,
+          "unique_traders": 370
         }
       },
       "volume_usd": {
-        "m5": "23177.3605840693",
-        "m15": "66720.8429755125",
-        "m30": "69226.1698405388",
-        "h1": "155755.6352729",
-        "h6": "726842.425017131",
-        "h24": "2104978.7590429"
+        "m5": "42765.8053334745",
+        "m15": "399110.100488293",
+        "m30": "1522235.95754011",
+        "h1": "1591462.12738065",
+        "h6": "2182418.93648786",
+        "h24": "3558073.33992961"
       },
-      "reserve_in_usd": "1450737.9698"
+      "reserve_in_usd": "1340566.7639"
     },
     "resolved": {
       "base_token": {
