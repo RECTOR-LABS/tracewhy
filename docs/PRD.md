@@ -237,7 +237,7 @@ Both routes are sanctioned by the page: *"A link to your live app or demo. If th
 - **Route A (recommended):** host the static evidence-page archive publicly; present it as the "live app/demo" link. Shows the actual artifact with banners and attribution; the archive is the v1 product surface arriving early.
 - **Route B (sanctioned fallback):** repo-as-demo. Zero hosting risk; weaker optics for a judge who wants to see the artifact.
 
-Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Resolve the hosting provider by Day 12. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
+Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Hosting RESOLVED (RECTOR, 2026-12-04): Vercel Pro (LABS-1) — archive on Vercel with push-to-deploy, 15-minute ticks via Vercel Cron, scheduler state on Turso/libSQL. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
 
 ## 11. Risks
 

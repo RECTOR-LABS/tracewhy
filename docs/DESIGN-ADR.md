@@ -85,7 +85,7 @@
 
 **Alternative rejected.** Making the hosted/push surface the judged artifact — it would widen the note taxonomy and add a step to the judge path (forbidden by the preservation rule) and couple judging to hosting reachability.
 
-**Status:** builder recommendation, ratification pending; hosting provider choice is an open RECTOR decision (recommend resolving by Day 12).
+**Status:** hosting RESOLVED by RECTOR (2026-12-04): **Vercel Pro (LABS-1)** — the static evidence archive deploys from the private GitHub repo with push-to-deploy; the 15-minute tick runs as a Vercel Cron job (Pro supports minute-level crons) invoking the tick endpoint; durable scheduler state moves from local `better-sqlite3` to Turso/libSQL (same SQL semantics, serverless-safe). Repo-as-demo fallback retained.
 **Consequences.** Repo-as-demo remains the sanctioned fallback if hosting is unreachable; replay/audit-log retention becomes a product feature (evidence archive); material-evidence thresholds are builder-proposed and require RECTOR approval before any external channel goes live.
 
 ## ADR-8 — Track fit: the agent is the product; the note is its output
@@ -119,7 +119,7 @@
 | 2 | Ratify JUP target, pool, 15-minute cadence, 60-second labeled demo profile, thresholds | Ratify as pre-registered; re-verify at G1–G6 before code | ADR-5 |
 | 3 | LLM provider/model/cost cap (G9) | Claude Haiku-class structured-output JSON mode, ≤$0.02/run cap, failover list for v1 | ADR-6 |
 | 4 | Replay window selection after Day-1 candidates | One `CONTEXT_SUFFICIENT` movement + one quiet tick + available stale/truncated/failed, from live runs only | SPEC-BE §5, G8 |
-| 5 | Publication surface + hosting for the demo link | Host the static evidence archive by Day 12 (primary link); repo-as-demo fallback | ADR-7 |
+| 5 | Publication surface + hosting for the demo link | **RESOLVED 2026-12-04: Vercel Pro (LABS-1)** hosts the static evidence archive (primary link) + Vercel Cron ticks, state on Turso/libSQL; repo-as-demo fallback | ADR-7 |
 | 6 | RPC providers (primary/fallback, read-only) | Two independent read-only providers; verify G5 method coverage and rates on both | SPEC-BE §14, G5 |
 | 7 | Raw licensed-data retention + public excerpt policy | Private raw bodies ≥ judging + 90 days; public = hashes/metadata/short excerpts/source links per G10 | SPEC-BE §15, §19 |
 | 8 | External channel timing (push) | In the slice, Telegram-only, post-publication (ADR-9); multi-target + additional channels at v1, with material-evidence thresholds ratified before any new channel goes live | ADR-9 |
