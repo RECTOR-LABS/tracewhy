@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets
+.env
+
+# Build output
+.next/
+
+# Test coverage
+coverage/
+
+# OS artifacts
+.DS_Store

@@ -1,0 +1,116 @@
+# TraceWhy — Design Decision Records (DESIGN-ADR)
+
+**Status key:** every ADR below is a **builder recommendation** whose design review is complete (final reviewer found no design blocker) but whose implementation remains gated on the design SPEC's approval gate: RECTOR approves the design before any implementation. "Ratification pending" marks the design SPEC's builder-proposed choices RECTOR must explicitly ratify; "open pending evidence" marks decisions that cannot finalize until Day-1 gate results exist.
+**Sources:** `long-tail-spec-tracewhy.md`; `.long-tail-review/findings-ai-agents.md` (R1–R7, C.1–C.3, D.5); track page read 2026-12-04; `long-tail-spec-index.md`.
+
+---
+
+## ADR-1 — Deterministic evidence graph first, slot-constrained LLM second
+
+**Decision.** The pipeline computes, hashes, and freezes a deterministic evidence graph — normalized observations, time-ordered events, candidate hypotheses with alternatives, missing-data records, sufficiency verdict — **before** any model is invoked. The LLM's entire output surface is `hypothesis_order`, `sentence_plan` (ordered `(sentence_id, fact_slot_ids)` pairs), and `unknown_sentence_id` over a versioned deterministic sentence library. One critical violation rejects the whole attempt; after two attempts the deterministic plan publishes with `NarrationStatus=FALLBACK`. The graph and verdict are unchanged in all cases.
+
+**Rejected alternative.** LLM-first agent with citations: fast to demo, but the model chooses what is relevant and can turn temporal coincidence into causal prose. Also rejected as primary: pure deterministic rules with no LLM — most repeatable and cheapest, weakest at synthesis, and not the intended AI-agent submission (kept as the mandatory per-run fallback, never as the ship).
+
+**Why the track lens decides it.** The lens is "does it act reliably on its own, and are its answers grounded in data?" Reliability is only demonstrable when the numbers and the sufficiency verdict are testable independently of model behavior (FR-05: identical bytes → identical graph hash and verdict, with or without an LLM), and grounding is only defensible when the model cannot add a fact.
+
+**Status:** builder recommendation, ratification pending.
+**Consequences.** Upfront schema/classification work; model swap or removal never changes evidence semantics; the accepted-LLM-note requirement stays a distinct submission gate (ADR-6); narration quality is bounded by the sentence library (v1 promotion: expanded library + tiered notes behind the same validator).
+
+## ADR-2 — REST is the evidence plane; WebSocket at most a bounded, recorded supplement
+
+**Decision.** All load-bearing acquisition uses CoinGecko REST (`https://pro-api.coingecko.com/api/v3`, key via header) on a fixed allowlist with caps, raw-body SHA-256, canonical-JSON SHA-256, and per-`Acquisition` schema versions.
+
+**Page facts quoted.** The listing states Analyst access includes "plus WebSocket streaming," FAQ coverage says "covering the REST API and WebSocket," and developer resources list "REST API and WebSocket." REST-only is compliant — but it visibly under-uses the plan the sponsor promotes and leaves latency on the table.
+
+**Justification for REST as the evidence plane.** Determinism requires hashable raw response bytes and documented freshness fields: FR-05 (graph hash equality over identical bytes) and FR-21 (replay hash equality) are defined over REST response bodies. A stream cannot supply the closed-candle contract the classifier depends on — explicit empty rows, `include_empty_intervals=true`, close-time finality (120 s buffer, 1,020 s last-close rule) are REST endpoint contracts. Load-bearing candle OHLCV therefore never comes from WS.
+
+**G12 outcome slot (to be filled at Day 1).** Gate G12 probes whether the Analyst key's WebSocket streams trades for the pre-registered pool and records latency p50/p95 vs REST. Outcome: ☐ adopt / ☐ reject the bounded WS supplement — recorded here and in SPEC-BE §3 when measured.
+
+**v1 path.** If G12 adopts: a bounded, recorded, hash-chained WS trade-stream supplement for live-status latency and sponsor optics; WS frames enter the same raw-hash store so replay semantics survive; the REST evidence plane is unchanged.
+
+**Status:** builder recommendation, ratification pending; supplement adoption open pending G12 evidence.
+**Consequences.** 15-minute polling cadence; replay and negative tests stay byte-deterministic; a G12 rejection costs nothing (REST unaffected); build-tooling note: CoinGecko Docs MCP + Agent Skill used during the build, runtime stays plain REST.
+
+## ADR-3 — Read-only agency boundary (and the FalseFill parking lineage)
+
+**Decision.** TraceWhy never trades, signs, holds keys, moves funds, or takes policy action. No trade execution, signing, funded swaps, Squads, multisig, signing Blinks, or policy action — in MVP, v1, or any later phase. Autonomy is made *visible* instead: unattended scheduled runs with stage progression, restart recovery, and (v1) outbound push delivery, so the artifact arrives somewhere a person actually is.
+
+**Parking lineage (carried in substance verbatim).** FalseFill — the predecessor concept in this portfolio, now **parked** — was rejected for MVP after buildability review because its risk surface was unbuildable in scope: funded swaps, Squads multisig custody, signed intents, market-breach exposure, and provider-indexing liabilities. TraceWhy inherits **none** of that surface by construction, and this ADR exists to keep it that way: an agent that also trades cannot be a neutral evidence source, and neutrality is the moat. The two promotions that would re-import FalseFill risk are therefore refused permanently:
+- **Execution/signing** — destroys the neutrality moat and imports the parked FalseFill risk surface (custody, key management, market conduct).
+- **Open-ended NL research chat** — destroys the determinism claim the entire demo rests on, and is Nansen's product anyway.
+
+**Compliance basis.** Track FAQ: *"Does my agent have to trade? No. Research, monitoring and reporting agents are just as welcome."* and *"Can my agent move funds by itself? Yes. How much your agent does on its own is your call."* Read-only is explicitly sanctioned; "how much it does on its own" is answered with maximal autonomy in scheduling/verification and zero autonomy in fund movement. The runtime contains no keypair, no `requestAirdrop`, no `sendTransaction`, no signing API (SPEC-BE §18).
+
+**Production shape.** Production adds **distribution** (hosted archive, push channels, digests) — never **fund movement**.
+
+**Status:** builder recommendation; KEEP-OUT items are permanent, not phase-gated.
+**Consequences.** Weakest of the page's enumerated Solana options on optics ("Solana onchain data"), mitigated by making autonomy legible (findings R2) and by the read-only RPC verification depth (SPEC-BE §14); zero custody/keys/regulatory-adjacent risk; cross-portfolio separation from LPVerdict (the execution-lane project) is preserved.
+
+## ADR-4 — Fail-closed sufficiency semantics; unknown as a first-class output
+
+**Decision.** `CONTEXT_SUFFICIENT` means exactly: every required identity, market, pool, candle-coverage, and RPC field is valid, with no hard `TerminalFailure`. It **never** means "cause established." Every note carries `CAUSE_UNKNOWN`. Quiet ticks (full explicit candle coverage, no configured move) and fresh facts with missing optional news both produce `CONTEXT_SUFFICIENT + CAUSE_UNKNOWN` — success-shaped honesty, not failures. `INSUFFICIENT_EVIDENCE` is reserved for missing required fields or inconsistent structured evidence, never for missing news or quiet. Hard failures map to their own terminal codes (`STALE_DATA`, `COVERAGE_INSUFFICIENT`, `THIN_LIQUIDITY`, `RPC_UNVERIFIED`, `IDENTITY_MISMATCH`, `POOL_UNSUPPORTED`, `DEPENDENCY_UNAVAILABLE`, `INTERNAL_ERROR`) and produce operational state only — never an evidence-based explanatory note.
+
+**Alternative rejected.** Treating sufficiency as a quality score or "confidence level" — it would fabricate an aggregate the evidence cannot support and blur the verdict/note map (FR-07).
+
+**Status:** builder recommendation, ratification pending.
+**Consequences.** The product sometimes says nothing interesting on purpose; the honesty ceiling is accepted positioning (PRD §6); every failure path needs a designed non-explanatory presentation (SPEC-UIUX §5–6); the CoinGecko-removal negative test follows directly (`DEPENDENCY_UNAVAILABLE` is the only legal output).
+
+## ADR-5 — Single pre-registered target in the judged slice; config-hash discipline as the v1 bridge
+
+**Decision.** The hackathon slice runs exactly one pre-registered target — `jupiter-exchange-solana` → mint `JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN` → Meteora DLMM pool `C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg` — with one scheduled trigger (15-minute UTC cadence; labeled 60-second demo profile). Adding a second token to rescue a weak demo is an anti-goal.
+
+**Why.** Pre-registration buys judge determinism: one supported account layout (G4 discipline), one frozen config hash displayed before running (FR-01), zero mid-demo substitution, and replay bundles that reference a single stable pipeline. Runtime strict identity (FR-02) is the same mechanism v1 needs.
+
+**v1 path.** Self-serve multi-target registration **reuses FR-02 as a registration-time verification flow**: a user submits coin ID + mint + pool; the system proves exact identity before accepting the target; per-target cadence/thresholds join `TargetConfig` under the same config-hash discipline; runtime per-target identity checks stay unchanged. The judge demo keeps the single JUP target as the default config (judge-path preservation rule, PRD §7).
+
+**Status:** builder recommendation, ratification pending (target, pool, cadence, thresholds).
+**Consequences.** Slice addresses a few hundred people on earth (accepted, PRD §6); pool rank is never assumed — the pool endpoint must prove continued existence or the run fails closed; decoder registry only when a second family is added (per-family G4 discipline).
+
+## ADR-6 — LLM provider decision record (G9)
+
+**Decision.** Narration uses one primary provider under a structured-output contract with a hard per-run cost cap. The mechanism is provider-independent and immutable (ADR-1): slot-constrained selection only, two-attempt cap, deterministic fallback, deterministic validation as the security boundary.
+
+**Default recommendation (RECTOR ratifies).** Anthropic Claude Haiku-class model in structured-output JSON mode; OpenAI mini-class equivalent as the recorded failover target. Requirements: reliable JSON enum emission for `hypothesis_order` / `sentence_plan` / `unknown_sentence_id`; **hard per-run cost cap ≤ $0.02**; provider failover list recorded for v1; evaluation bar ≥95% valid first-pass output, else provider change or RECTOR stops the AI submission — never silent deterministic-only shipping.
+
+**Open items.** Provider/model/cost cap is an **open RECTOR decision** pending G9 evidence (feasibility + cost on the actual prompt shapes). G9 failure ⇒ provider change or no-go; the record must survive into this ADR with the final choice, measured cost/run, and the failover list.
+
+**Status:** recommendation recorded; final choice open pending G9 evidence + RECTOR ratification.
+**Consequences.** Model outage degrades one run to `FALLBACK` without touching evidence semantics; cost is bounded per run regardless of cadence; accepted-LLM-note requirement stays independent of fallback availability (FR-26).
+
+## ADR-7 — Publication surface evolution: local/static → hosted archive + push, under the material-evidence dedupe
+
+**Decision.** The slice publishes locally/statically: atomic per-run bundles (graph, note, manifest, validation report) under the run ID, served as static HTML, every tick, no cooldown. v1 promotes the surface: **hosted evidence archive** (per-run permalinks, hash-verification view, runs index) as the primary demo link, plus **outbound push** (Telegram first, then Discord/email). Any push channel is outbound scheduler HTTP; CoinGecko webhooks are not part of hackathon access and are not used.
+
+**Notification governance.** External notifications are governed by the material-evidence dedupe (SPEC-BE §16): a notification may be suppressed only when neither a new `event_id` appears nor a configured material derived-pool-metric change occurs vs the prior accepted run (e.g., buy/sell USD ratio shift ≥ 0.20, anomalous sampled count change ≥ 5). Routine drift is never material. The judge artifact is untouched: every-tick local publication has no dedupe and no cooldown, in every phase.
+
+**Alternative rejected.** Making the hosted/push surface the judged artifact — it would widen the note taxonomy and add a step to the judge path (forbidden by the preservation rule) and couple judging to hosting reachability.
+
+**Status:** builder recommendation, ratification pending; hosting provider choice is an open RECTOR decision (recommend resolving by Day 12).
+**Consequences.** Repo-as-demo remains the sanctioned fallback if hosting is unreachable; replay/audit-log retention becomes a product feature (evidence archive); material-evidence thresholds are builder-proposed and require RECTOR approval before any external channel goes live.
+
+## ADR-8 — Track fit: the agent is the product; the note is its output
+
+**Decision.** TraceWhy is entered in **AI Agents only**. All product framing — README, video, PRD, demo — presents the autonomous fail-closed agent (scheduler, lease, deterministic graph, verdicts, validation, replay) as the product and the evidence note as its output artifact.
+
+**Discriminator quoted.** Track FAQ: *"If the main thing you built is the agent, enter AI Agents. … If people mainly read what it produces, enter Analytics."* The output being a readable note creates Analytics adjacency (findings R3); the mitigation is framing, enforced everywhere, not a design change.
+
+**Consequences.** Cross-track cleanliness preserved — the portfolio's Analytics entry (ClaimFlow) is a separate project; "one project, one track" and "win once per track" are respected; the judge-path framing ("fresh autonomous run, not a manual analysis") doubles as the track-lens proof of autonomy (findings R2).
+
+**Status:** builder recommendation; entering one track is a page constraint rather than an open decision — what RECTOR ratifies is the framing enforcement (README, video, and PRD all present the agent as the product and the note as its output).
+
+---
+
+## Open RECTOR decisions (each with recommended default)
+
+| # | Decision | Recommended default | Where it lands |
+|---|---|---|---|
+| 1 | Approve/reject the TraceWhy design (design gate before any implementation) | Approve as specified; Day-1 gates follow before code | PRD §7 Phase 0 |
+| 2 | Ratify JUP target, pool, 15-minute cadence, 60-second labeled demo profile, thresholds | Ratify as pre-registered; re-verify at G1–G6 before code | ADR-5 |
+| 3 | LLM provider/model/cost cap (G9) | Claude Haiku-class structured-output JSON mode, ≤$0.02/run cap, failover list for v1 | ADR-6 |
+| 4 | Replay window selection after Day-1 candidates | One `CONTEXT_SUFFICIENT` movement + one quiet tick + available stale/truncated/failed, from live runs only | SPEC-BE §5, G8 |
+| 5 | Publication surface + hosting for the demo link | Host the static evidence archive by Day 12 (primary link); repo-as-demo fallback | ADR-7 |
+| 6 | RPC providers (primary/fallback, read-only) | Two independent read-only providers; verify G5 method coverage and rates on both | SPEC-BE §14, G5 |
+| 7 | Raw licensed-data retention + public excerpt policy | Private raw bodies ≥ judging + 90 days; public = hashes/metadata/short excerpts/source links per G10 | SPEC-BE §15, §19 |
+| 8 | External channel timing (push) | v1 only, after archive; material-evidence thresholds ratified before first external send | ADR-7 |
+| 9 | WS supplement adoption (G12) | Decide on measured evidence; default reject absent clear latency benefit | ADR-2 |
+| 10 | Portfolio capacity across the four-project slate (ClaimFlow/StockSense/TraceWhy/LPVerdict) | Portfolio option, not commitment; confirm solo/team capacity before choosing how many to build | Index §3.A |

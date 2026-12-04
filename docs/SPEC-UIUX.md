@@ -1,0 +1,140 @@
+# TraceWhy — UI/UX Specification (SPEC-UIUX)
+
+**Status:** design of record pending RECTOR approval. This document defines information architecture, flows, screen inventory, visual language, status presentation, attribution placement, accessibility, and the demo storyboard. Rendering mechanics live in `SPEC-FE.md`; the artifact contract in `SPEC-BE.md` §17.
+
+---
+
+## 1. Design principle
+
+**Evidence receipt, not dashboard.** The artifact should read like a document a professional can cite — one column, calm typography, nothing that invites exploration-for-its-own-sake. No charts that imply analytic depth the evidence does not support; no metric tiles; no dark-pattern urgency. The design's job is to make the reasoning boundary **visible**: facts vs events vs unproven candidates vs unknowns.
+
+### Three-zone layout (every run view)
+
+1. **Verdict strip** — verdict + cause status + `as_of` + config hash. Answers "what can I conclude?" in one glance.
+2. **Evidence body** — facts / events / hypotheses in the `SPEC-BE.md` §12 taxonomy order (observations → events → candidates). Answers "what is it based on?"
+3. **Provenance footer** — raw/canonical/graph/note hashes, model+prompt versions (or `FALLBACK`), attribution, config hash, publication chain. Answers "can I verify it?"
+
+Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are never dismissible.
+
+## 2. Information architecture
+
+```
+/                          Runs index (table of last N runs)
+/runs/{run_id}/            Evidence permalink (the product artifact)
+/runs/{run_id}/print       Print/PDF view (same DOM, print stylesheet)
+/targets/                  Target status board (v1)
+/docs/attribution          Attribution guide reference (brand assets, placement)
+```
+
+- Permalink URLs are stable forever and are the citation format for newsletters/forums; they embed **no query state at all**. A replay is its own published run bundle under its own run ID — its artifacts carry `mode=REPLAY` and `replay_of_run_id` → the original run — so the banner is driven by artifact mode, never by the URL.
+- Navigation is linear: index → run → (optional replay). No menus, no search, no settings in the hackathon slice.
+- Every view's `<title>` carries run ID + verdict, so browser history reads like an evidence log.
+
+## 3. Flows
+
+### 3.1 Analyst flow (P1/P2/P3 from PRD §3)
+
+1. **Receive** — post-v1, a push (Telegram first) links the permalink for a new configured move. In the slice: analyst opens the index or a bookmarked permalink.
+2. **Read the verdict strip** — 5 seconds: sufficient or not, cause unknown or configured move, when, which config.
+3. **Scan the evidence body** — facts first (numbers with citation chips), then the events timeline (with time-relation badges), then hypothesis cards (each UNPROVEN, with alternatives).
+4. **Check honesty markers** — missing-data chips, SOURCE TEXT blocks, `CAUSE_UNKNOWN`. If a claim isn't here, the note doesn't make it.
+5. **Verify or export** — either click through hashes (provenance footer), or print/export: the note leaves with citation permalinks intact (SPEC-FE §7).
+6. **Cite** — the permalink URL is the citation.
+
+**Failure-state variant:** if the strip shows `INSUFFICIENT_EVIDENCE` or a `TerminalFailure`, the flow *ends* at the operational panel — the analyst gets status, not a story, and the UI must not lure scrolling into an explanation that does not exist.
+
+### 3.2 Judge flow (the mandatory path, mapped to screens)
+
+| Judge-path step | Screen | What proves it |
+|---|---|---|
+| 1. Pre-registered config hash | Run detail header / config panel | JUP coin/mint/pool, schedule, `config_hash` visible before anything runs |
+| 2. `DEMO SCHEDULE` profile starts | Terminal + run view badge | Persistent `DEMO SCHEDULE` badge; profile visibly labeled |
+| 3. Fresh tick acquires lease, exactly one run | Run view appears with new `run_id`, `scheduled_at` | Stage progression visible; no manual prompt |
+| 4. Resolve → acquire → classify → verify → graph → verdict → note | Run view zones filling in stage order | Endpoint log with lag checks, candle finality, trade coverage, RPC slot + decoded accounts, graph, sufficiency verdict, one status-appropriate note |
+| 5. Restart/idempotency, no second publication | Terminal + index | Restart log; index still shows one publication for the tick; `RECOVERING`/`RESUME` disposition visible if shown |
+| 6. Non-sufficient fresh run → operational state + labeled replay | Failure panel, then replay view | Operational state named; **no** explanatory note for that run; `REPLAY — recorded evidence, not live` banner; original vs replay timestamps |
+| 7. `CONTEXT_SUFFICIENT` fresh run → evidence note | Run view | Quiet tick and missing-news cases show `CONTEXT_SUFFICIENT + CAUSE_UNKNOWN` as success-shaped honesty, not errors |
+| 8. Hashes + accepted LLM note + fallback/invalid evidence + CoinGecko removal | Provenance footer, evaluation evidence, negative-test terminal | Raw hashes; `NarrationStatus=LLM_ACCEPTED` note; `LLM_REJECTED`→fallback pair; `DEPENDENCY_UNAVAILABLE` only |
+
+## 4. Visual language
+
+| Token | Value | Use |
+|---|---|---|
+| Type scale | One serif or humanist sans for note prose; monospace for hashes, IDs, timestamps, enum tokens | Prose reads as a document; evidence reads as machine-verifiable |
+| Density | Generous line height (≥1.6); single column, max ~72ch for prose | Newsletter-paste friendly |
+| Color semantics | Sufficiency: calm positive; `CAUSE_UNKNOWN`: neutral blue-gray "unknown is a normal answer"; `INSUFFICIENT_EVIDENCE`: amber "missing inputs"; `TerminalFailure`: red for identity/RPC/dependency failures; quiet tick: gray-blue "nothing configured moved" | Color never sole carrier (§10) |
+| Hash styling | Monospace, 8-char short form + copyable full hash | Verifiability without noise |
+| Brand assets | Official unmodified CoinGecko / GeckoTerminal marks only, at prescribed sizes | FR-24 |
+
+## 5. Verdict taxonomy visualization (judge must read status at a glance)
+
+| State | Strip treatment | Body treatment |
+|---|---|---|
+| `CONTEXT_SUFFICIENT` + move + `CAUSE_UNKNOWN` | Green-positive strip + explicit "cause unknown" chip | Full evidence note; every hypothesis card carries UNPROVEN |
+| Quiet tick (`NO_CONFIGURED_MOVE`) | Gray-blue "no configured move" strip + "quiet tick" label | Status + `QUIET_BASELINE` observed facts only; zero hypothesis cards; quiet is a **valid output**, styled as success-shaped honesty — never an error state |
+| `CONTEXT_SUFFICIENT` + missing news/insights | Green-positive strip + "sources missing (disclosed)" chip | Evidence note + missing-context chips + "no contemporaneous source found in acquired feeds" line — never "no event occurred" |
+| `INSUFFICIENT_EVIDENCE` | Amber strip, names missing required groups | Non-explanatory status note only; evidence body may show what exists, clearly marked incomplete |
+| `FAILED` + `IDENTITY_MISMATCH` / `POOL_UNSUPPORTED` | Red strip, expected-vs-observed values shown | Operational panel only; no candidates, no note |
+| `FAILED` + `STALE_DATA` / `COVERAGE_INSUFFICIENT` / `THIN_LIQUIDITY` | Red strip naming the data-quality failure | Operational panel; disclosed optional omissions |
+| `FAILED` + `RPC_UNVERIFIED` | Red strip; slot/owner expectations vs observations | Operational panel; "independent verification unavailable" |
+| `FAILED` + `DEPENDENCY_UNAVAILABLE` | Red strip; provider status only | Operational artifact only — this is the CoinGecko-removal proof surface |
+| `REPLAY` | Purple/violet top banner + accent border on the whole view | Same receipt + original evidence time vs replay time + original run ID |
+| `DEMO SCHEDULE` profile | Persistent high-contrast badge beside the timestamp | One spoken line in the video: "accelerates wall-clock only; market data is live" |
+
+## 6. Status-appropriate note presentation
+
+- The note is the **only** prose surface. Under 170 words, deterministic sentence templates, agent-assertion-validated.
+- `CAUSE_UNKNOWN` is presented as a **feature**: a dedicated, always-present line — "Cause: unknown — the evidence does not support a defensible single cause." It is never apologetic styling, never an error icon.
+- Single-cause framing is impossible to render: hypothesis cards always list alternatives; the template language bans causal assertions (SPEC-BE §12.6); the UI never collapses hypotheses into a "reason:" field.
+- Quiet ticks and missing-news sufficient runs are presented with the same dignity as explanatory-capable runs — same layout, honest status. The UI must make boredom look like integrity, because it is.
+- Failure states show **no note-shaped prose at all** beyond the status sentence — the layout must not suggest that reading further reveals an explanation.
+
+## 7. Live vs replay distinction
+
+- Persistent banner: `REPLAY — recorded evidence, not live` — top of view, unmissable, plus a different accent treatment (border/badge color) so a screenshot alone betrays replay.
+- Never the same visual state without the marker (FR-21; storyboard scene 2:10–2:30): replay views always differ from live views even in grayscale.
+- Replay shows three times explicitly: original evidence window, original run timestamp, replay timestamp. It never refreshes the original evidence time and never counts as current-market evidence.
+- A replay never satisfies the fresh-scheduler demonstration; the judge flow treats it as a separate, labeled demonstration.
+
+## 8. Attribution placement (FR-24)
+
+- "Data powered by CoinGecko API" directly beside CoinGecko-derived data (market snapshot block, news/insight items); "On-chain data provided by GeckoTerminal" beside onchain pool/token data blocks; independent Solana RPC evidence labeled separately with provider + `context_slot`.
+- Official unmodified brand assets from the CoinGecko brand kit, same-origin served; no size/color modification; never imply partnership, recommendation, or endorsement; never attribute RPC-derived facts to CoinGecko.
+- Attribution appears per-block (next to the data) **and** in the provenance footer; server-injected from the manifest only (SPEC-FE §3).
+
+## 9. Screen inventory
+
+| Screen | Zone contents | Key components (SPEC-FE §4) |
+|---|---|---|
+| Runs index | Verdict-per-run table | Mode badges, lifecycle, verdict chips, narration status, hash short links, config hash column |
+| Run permalink | Three zones + banners | Verdict strip · fact table with `data-fact-id` citation chips · events timeline with `TIME_RELATION` badges · hypothesis cards (supporting/contradictory/alternative links, UNPROVEN) · missing-data chips · operational panel (failure states) · SOURCE TEXT blocks · attribution strip · provenance footer |
+| Replay view | Run permalink + replay apparatus | Banner, accent treatment, original-vs-replay timestamps, original run ID |
+| Print view | Note zone only + footer | Footnoted citations, hash anchors, banner text lines |
+| Target status board (v1) | Per-target latest state | Latest verdict, cadence, config hash, last successful publication |
+
+## 10. Accessibility (WCAG 2.1 AA)
+
+Full normative checklist in `SPEC-FE.md` §6. Design-level commitments: contrast-safe status palette with icon + text redundancy; single `h1` and three-zone heading structure; semantic tables/lists; keyboard-complete; focus-visible; banners as non-dismissible `role="note"` landmarks announced before content; hashes copyable with accessible names; `prefers-reduced-motion` respected; color never the sole status carrier (§5 pairs every color with label + icon).
+
+## 11. Demo storyboard (3:00 — mirrors the design SPEC's storyboard 1:1)
+
+| Time | Scene | Evidence shown |
+|---|---|---|
+| 0:00–0:15 | Problem: "AI can turn coincidence into a confident cause." | One sentence + the evidence boundary; no feature tour |
+| 0:15–0:35 | Pre-registration | JUP coin ID, exact mint, DLMM pool, 15-minute production schedule, config hash, visibly labeled 60-second demo cadence |
+| 0:35–1:00 | Fresh scheduler tick | DB lease, one run ID, scheduled timestamp, stage progression, no manual analysis prompt |
+| 1:00–1:30 | Acquire, classify move, verify | Endpoint log + lag checks, candle finality/coverage, extended move interval **or** quiet tick with no move hypotheses, trade coverage if applicable, raw hashes, RPC slot + decoded accounts |
+| 1:30–1:50 | Evidence graph and sufficiency | Facts vs events vs candidates; at least one alternative; one explicit unknown |
+| 1:50–2:10 | Slot-constrained note + validation | Hypothesis/sentence IDs, deterministic sentences, <170-word note, citations, model/fallback mode, zero numeric/causal violations |
+| 2:10–2:30 | Status handling + replay | Restart does not duplicate; any non-`CONTEXT_SUFFICIENT` fresh outcome shown with operational state and **no** explanatory note; labeled replay reproduces the graph hash and says "not live" |
+| 2:30–2:45 | Negative proof | CoinGecko removal → no evidence-based explanatory note; per-run LLM removal → deterministic fallback note still publishes |
+| 2:45–3:00 | AI-agent proof + close | ≥1 accepted LLM-assisted note + invalid-output rejection evidence, attribution, repo/run manifest |
+
+**Non-negotiable under time pressure:** scenes 2:30–3:00 (negative proof + AI-agent proof) are kept intact — they are the visible moat against the clone field (PRD §4). The video contains one spoken labeling line for the demo profile: "the demo profile only accelerates wall-clock; market data is live." No secrets, no replay presented as live. If the fresh run is quiet, the narration follows §6 quiet presentation exactly.
+
+## 12. Microcopy standards
+
+- Agent sentences come only from the versioned template library (SPEC-BE §16); UI chrome never paraphrases evidence.
+- Empty/unknown states use the exact allowed-language table (SPEC-BE §12.6): "No contemporaneous source was found in the acquired feeds" — never "Nothing happened"; "No configured move was found in closed 15-minute candles" — never "Nothing moved."
+- Status labels pair enum tokens with human phrases everywhere (`RPC_UNVERIFIED — independent onchain verification unavailable`).
+- The word "why" appears only in the product name/question, never in a causal-answer declaration.
