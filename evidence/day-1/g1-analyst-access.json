@@ -1,0 +1,22 @@
+{
+  "gate": "G1",
+  "name": "analyst-access",
+  "checked_at": "2026-12-04T22:12:58.781Z",
+  "endpoint": "/key",
+  "auth": "credential header (value redacted)",
+  "query_string_used": false,
+  "status": 200,
+  "plan": "Other",
+  "rate_limit_request_per_minute": 500,
+  "monthly_call_credit": 500000,
+  "current_remaining_monthly_calls": 499982,
+  "thresholds": {
+    "min_rate_limit_request_per_minute": 300,
+    "min_current_remaining_monthly_calls": 10000
+  },
+  "assertions": {
+    "http_200": true,
+    "rate_limit_request_per_minute_gte_300": true,
+    "current_remaining_monthly_calls_gt_10000": true
+  }
+}
