@@ -18,6 +18,7 @@
 | [`docs/SPEC-UIUX.md`](docs/SPEC-UIUX.md) | UX spec: information architecture, analyst and judge flows, screen inventory, status-appropriate note presentation, WCAG AA, demo storyboard |
 | [`docs/DESIGN-ADR.md`](docs/DESIGN-ADR.md) | Numbered architecture decision records and open RECTOR decisions with recommended defaults |
 | [`.env.example`](.env.example) | Environment variable names only — no values, ever |
+| [`docs/plans/2026-12-04-tracewhy-implementation-plan.md`](docs/plans/2026-12-04-tracewhy-implementation-plan.md) | Task-by-task implementation plan: Day-1 gates, build batches, decisions, RECTOR-gated steps |
 
 ---
 

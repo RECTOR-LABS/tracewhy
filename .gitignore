@@ -15,3 +15,6 @@ coverage/
 .vercel/
 .vercel
 .env*
+
+# SDD lane worktrees (implementation-plan execution)
+.worktrees/
