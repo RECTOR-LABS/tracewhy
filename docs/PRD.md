@@ -79,7 +79,7 @@ The listing itself surfaces idea #2 — a ""Why did it move?" agent" — and lin
 - No open-ended web crawling, social scoring, whale attribution, or "smart money" labels.
 - No arbitrary user-supplied URL, ticker, mint, or natural-language research prompt.
 - No raw licensed response republication by default.
-- No external notification cooldown; all local artifacts publish every tick.
+- No external notification cooldown; all published artifacts publish every tick.
 
 ### Anti-goals — failure even if the demo looks good
 
@@ -132,7 +132,7 @@ Exactly the SPEC as written, plus the one re-tiered promotion: **post-publicatio
 **The mandatory judge path — the Phase-0 definition of done, preserved verbatim in intent:**
 
 1. Show the pre-registered JUP coin/mint/pool and the schedule **configuration hash**.
-2. Start the scheduler in the labeled **`DEMO SCHEDULE`** 60-second profile.
+2. Start the scheduler in the labeled **`DEMO SCHEDULE`** 60-second profile (ticks invoked explicitly via the authenticated manual tick-trigger route).
 3. Observe one **fresh tick** acquire a DB lease and create exactly one run.
 4. Show resolution, base acquisition, deterministic move classification, any trade-window acquisition, read-only RPC slot/account checks, the **evidence graph**, the **sufficiency verdict**, and one **status-appropriate note**.
 5. Show the durable run record and the restart/idempotency check without a second publication for that tick.

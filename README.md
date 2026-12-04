@@ -155,7 +155,7 @@ The implementation must expose exactly these commands (canonical names fixed her
 ```sh
 # Fresh autonomous run — prints the config hash before doing anything else.
 tracewhy run --profile production      # 15-minute cadence; every tick publishes
-tracewhy run --profile demo            # DEMO SCHEDULE: 60-second ticks, visibly labelled
+tracewhy run --profile demo            # DEMO SCHEDULE: 60-second ticks, visibly labelled (invoked via the authenticated manual tick-trigger route)
 
 # Replay a recorded live-run bundle — no network access, hash equality required.
 tracewhy replay --run-id <recorded_run_id>

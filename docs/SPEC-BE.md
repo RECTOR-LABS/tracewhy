@@ -190,7 +190,7 @@ Candles form their **own freshness group**, governed solely by: the last **eligi
 | Trade start not covered / truncated / zero transactions | Coverage-limited; forbid `POOL_ACTIVITY_CONTEXT` and `ANOMALOUS_TRADE_CONTEXT`; other valid context may remain with cause unknown | Complete-window coverage claimed; no-activity inferred from empty/truncated response |
 | Duplicate tick / retry | Same idempotency key → existing run, `DUPLICATE_NO_PUBLISH`, no second graph/note; new tick always creates a new artifact | Duplicate notes from scheduler retries; suppression of later ticks |
 | Crash / restart | Resume latest incomplete stage transactionally, or expire lease and create a clearly linked recovery attempt | Two active runs; second publication for one tick |
-| Same evidence on a later tick | Publish the new tick's status-appropriate note; only future external notifications may deduplicate (material-evidence rule, §16) | Rewriting the old artifact; silently suppressing local runs |
+| Same evidence on a later tick | Publish the new tick's status-appropriate note; only future external notifications may deduplicate (material-evidence rule, §16) | Rewriting the old artifact; silently suppressing later runs |
 | New material evidence | New event ID or configured material derived-metric change recorded against the prior accepted run | Routine drift treated as materially new evidence |
 | LLM outage / timeout / invalid output | `NarrationStatus=FALLBACK` or `LLM_REJECTED`; publish deterministic fallback note; the AI submission still requires ≥1 accepted LLM-assisted note in its evaluation set | Model availability deciding whether grounded evidence reaches the user; deterministic-only shipped as the AI entry |
 | Truncated trades/pages | Record sample size, cursor, `truncated=true`; describe only the sampled set; forbid pool-activity/anomaly hypotheses | Sampled trades extrapolated to all flow or unique people |
@@ -401,7 +401,7 @@ The hackathon slice's single-target Telegram push does **not** apply this rule: 
 
 ### Serving the artifacts
 
-Because serverless functions have read-only filesystems, there is no build-at-publish static emission. The Astro SSR app (Vercel adapter) **server-renders artifact routes from the canonical bytes stored in Turso**, emitting byte-identical output to the pre-hosting contract: `manifest.json`, `graph.json`, `note.json`, `/runs/index.json`, and `/runs/{run_id}/delivery.json`. Immutable artifacts get long-lived immutable cache headers keyed by their content hash; `delivery.json` alone stays mutable with `no-store` (see its row below). The judge-path evidence (hashes, banners, attribution) is byte-identical — only where the bytes are stored and how they are served changed.
+Because serverless functions have read-only filesystems, there is no build-at-publish static emission. The Astro SSR app (Vercel adapter) **server-renders artifact routes from the canonical bytes stored in Turso**, emitting byte-identical output to the pre-hosting contract: `manifest.json`, `graph.json`, `note.json`, `/runs/index.json`, and `/runs/{run_id}/delivery.json`. Caching follows three explicit classes: **content-addressed artifacts** (`manifest.json`, `graph.json`, `note.json` — keyed by their content hash) get long-lived `immutable` cache headers; **`/runs/index.json` and the rendered run/permalink HTML** change with every tick and get a short TTL or `no-cache` with an ETag so the demo link never freezes a stale index; **`delivery.json` alone is `no-store`** (mutable channel state, see its row below). The judge-path evidence (hashes, banners, attribution) is byte-identical — only where the bytes are stored and how they are served changed.
 
 ### BE↔FE interface contract (normative)
 
@@ -426,7 +426,7 @@ Binding rules: every numeric in rendered markup carries `data-fact-id` resolving
 - Dependencies pinned, lockfile-verified; Meteora decoder read-only with version-matched IDL.
 - News/insight text is untrusted: bounded length, control characters/HTML stripped, no embedded-link fetching, no tool interpretation. Source titles stay quoted, labeled, and excluded from the agent-assertion validator only because TraceWhy did not author them.
 - The LLM has no tools or network access; its only input is the frozen graph and a fixed system prompt. **Deterministic validation, not model cooperation, is the security boundary.**
-- Public artifacts never include raw keys, signed URLs, RPC secrets, full licensed responses, or private operational configuration.
+- Public artifacts never include raw keys, signed URLs, RPC secrets, full licensed responses, or private operational configuration. The SSR serving credential for Turso is **read-only and scoped to the published-artifact views/tables**; raw-body tables are never readable by it.
 
 ## 19. Retention and operations
 
@@ -484,7 +484,7 @@ Promoted into the hackathon scope by re-tier decision (ADR-9): the artifact must
 
 ### Isolation from the state machine
 
-- Delivery runs entirely outside the scheduler's lease/run state machine: it is a separate post-publication worker that reads the committed `Publication` and writes only `Delivery` rows (§15). It never writes `Run`, `RunStage`, `RetryDisposition`, lease, or publication rows, and run/lease transitions never wait on delivery. The run-level `RetryDisposition` enum (§6) is unchanged — delivery retry state lives only in the `Delivery` entity.
+- Delivery runs entirely outside the scheduler's lease/run state machine: it is a separate post-publication worker that reads the committed `Publication` and writes only `Delivery` rows (§15). It never writes `Run`, `RunStage`, `RetryDisposition`, lease, or publication rows, and run/lease transitions never wait on delivery. The run-level `RetryDisposition` enum (§6) is unchanged — delivery retry state lives only in the `Delivery` entity. Under one-invocation-per-tick serverless compute, the first attempt fires post-response via `waitUntil` inside the tick invocation; **backoff retries are driven by a per-minute Vercel Cron sweep of `PENDING` Delivery rows with `next_attempt_at <= DB now`** — the same isolation rules apply to that sweep (writes only `Delivery`).
 - `delivery_status`: `PENDING` → `SENT`, or `PENDING` → `FAILED` after bounded retry. Retry: exponential backoff over a bounded budget (builder-proposed default: 3 attempts); a Telegram API outage degrades only the `Delivery` row, never the run outcome. Every attempt is logged with sanitized error text; tokens never appear in logs.
 
 ### Configuration and scope boundary

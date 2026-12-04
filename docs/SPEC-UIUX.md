@@ -48,7 +48,7 @@ Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are nev
 | Judge-path step | Screen | What proves it |
 |---|---|---|
 | 1. Pre-registered config hash | Run detail header / config panel | JUP coin/mint/pool, schedule, `config_hash` visible before anything runs |
-| 2. `DEMO SCHEDULE` profile starts | Terminal + run view badge | Persistent `DEMO SCHEDULE` badge; profile visibly labeled |
+| 2. `DEMO SCHEDULE` profile starts (ticks invoked via the authenticated manual tick-trigger route) | Terminal + run view badge | Persistent `DEMO SCHEDULE` badge; profile visibly labeled |
 | 3. Fresh tick acquires lease, exactly one run | Run view appears with new `run_id`, `scheduled_at` | Stage progression visible; no manual prompt |
 | 4. Resolve → acquire → classify → verify → graph → verdict → note | Run view zones filling in stage order | Endpoint log with lag checks, candle finality, trade coverage, RPC slot + decoded accounts, graph, sufficiency verdict, one status-appropriate note |
 | 5. Restart/idempotency, no second publication | Terminal + index | Restart log; index still shows one publication for the tick; `RECOVERING`/`RESUME` disposition visible if shown |

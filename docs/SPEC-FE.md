@@ -26,7 +26,7 @@ The index and every permalink render **strictly from artifacts**: no live provid
 
 ## 3. Hard rules
 
-- **SSR from durable storage:** Astro SSR mode (Vercel adapter) serving CSP-locked HTML — artifact routes query Turso server-side and emit the exact canonical artifact bytes (SPEC-BE §17); immutable artifacts cached long-lived keyed by content hash, `delivery.json` served `no-store`.
+- **SSR from durable storage:** Astro SSR mode (Vercel adapter) serving CSP-locked HTML — artifact routes query Turso server-side and emit the exact canonical artifact bytes (SPEC-BE §17); caching per §17's three classes: content-addressed `manifest`/`graph`/`note.json` get long-lived `immutable` headers, `/runs/index.json` and rendered HTML get a short TTL or `no-cache` + ETag, `delivery.json` alone is `no-store`.
 - **Zero client-side data fetching or computation.** Any temptation to "compute the delta client-side" is a spec violation — it must be a `DERIVED_OBSERVATION` or it must not exist.
 - **CSP-locked:** no inline scripts; no third-party scripts; no remote fonts required for correctness; images limited to official unmodified CoinGecko/GeckoTerminal brand assets served same-origin. Suggested policy baseline: `default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'`.
 - **Attribution is server-injected** from the manifest — single source of truth (FR-24). The FE never authors attribution strings.
@@ -103,7 +103,7 @@ Analysts paste notes into newsletters — the note must export cleanly with cita
 
 - Zero runtime JS beyond banner components' needs → no hydration data paths, no third-party code, minimal attack surface.
 - All rendering occurs server-side from the published artifacts in Turso; no secrets, signed URLs, or raw licensed bodies ever reach the FE (SPEC-BE §18).
-- Immutable artifacts served with long-lived immutable cache headers keyed by content hash; HTML is server-rendered per request from the same canonical bytes; `delivery.json` alone is served `no-store`; CSP baseline per §3.
+- Cache headers per SPEC-BE §17's three classes: content-addressed artifacts `immutable`; `/runs/index.json` and server-rendered HTML short-TTL/`no-cache` + ETag (fresh every tick); `delivery.json` alone `no-store`. CSP baseline per §3.
 
 ## 9. Stack
 
