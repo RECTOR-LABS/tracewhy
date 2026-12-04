@@ -76,6 +76,12 @@ Design language of record: **shadcn/ui (new-york-v4) + Tailwind CSS v4 + Radix U
 
 **Binding anti-slop floor** (full normative list SPEC-FE §9.6): token-only colors/fonts, one primary button, capped container, no card-in-card, no purple-blue gradients, no tracked-caps labels, no invented metrics, designed loading/empty/error states everywhere, `:focus-visible` everywhere, WCAG AA both modes, Lucide icons only — never emoji icons.
 
+### 4.1 Cross-track register differentiation
+
+TraceWhy's register is the **dark-default evidence document**: the black/white inversion brand (§4, no invented brand hue), Geist Mono-forward accents for hashes, timestamps, and `config_hash`, evidence-permalink typography tuned to survive both print and screen capture, and a dark default delivered server-side (`prefers-color-scheme` media-query token block or a server-set `.dark` class — never client JS on permalinks, §9.2 dark-mode delivery).
+
+Contrast with the rest of the slate: **ClaimFlow** is a light-default editorial research journal with serif display type; **StockSense** is a light-default consumer-finance product with emerald/teal accents and friendly radii; **LPVerdict** is a dark-default pure-black trading terminal with minimal radii. The token **schema** is shared across the slate; the token **values** are per-repo and deliberately divergent — no two repos ship identical theme files.
+
 ## 5. Verdict taxonomy visualization (judge must read status at a glance)
 
 | State | Strip treatment | Body treatment |
