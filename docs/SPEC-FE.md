@@ -9,9 +9,9 @@
 
 1. **Artifacts only.** The frontend renders published run artifacts — `/runs/index.json`, `/runs/{run_id}/manifest.json`, `/runs/{run_id}/graph.json`, `/runs/{run_id}/note.json` (+ rendered HTML). It performs **zero client-side provider/API calls and zero client-side computation**. If a value is not in an artifact, it does not appear.
 2. **No derived math in the browser.** Every `DERIVED_OBSERVATION` arrives pre-computed from the graph with its formula and input fact IDs; the FE prints it verbatim.
-3. **Hash fidelity.** Every numeric in rendered markup carries `data-fact-id` resolving to a graph fact, so any rendered number can be traced to the graph hash in the manifest. Sparklines are publish-time-generated SVG from recorded candles — no chart runtime, no display-time recomputation, displayed numbers keep hash fidelity.
+3. **Hash fidelity.** Every numeric in rendered markup carries `data-fact-id` resolving to a graph fact, so any rendered number can be traced to the graph hash in the manifest. Sparklines are publisher-generated SVG from recorded candles — no chart runtime, no display-time recomputation, displayed numbers keep hash fidelity.
 4. **Status is structure, not styling alone.** Verdict, lifecycle, failure, narration, replay mode, and demo mode each drive distinct structural treatments (§4), so a judge reads status at a glance.
-5. **Static-first, CSP-locked.** The build emits static HTML from artifact JSON at publish time; server-injected attribution and banner state; zero client JS beyond the banner components' needs.
+5. **Server-rendered, CSP-locked.** Astro runs in SSR mode (Vercel adapter), server-querying Turso and emitting the exact canonical artifact bytes — server-injected attribution and banner state; zero client JS beyond the banner components' needs.
 
 ## 2. Surface inventory
 
@@ -26,7 +26,7 @@ The index and every permalink render **strictly from artifacts**: no live provid
 
 ## 3. Hard rules
 
-- **Static-first build:** Astro static build (plain Vite acceptable) producing CSP-locked HTML from artifact JSON at publish time.
+- **SSR from durable storage:** Astro SSR mode (Vercel adapter) serving CSP-locked HTML — artifact routes query Turso server-side and emit the exact canonical artifact bytes (SPEC-BE §17); immutable artifacts cached long-lived keyed by content hash, `delivery.json` served `no-store`.
 - **Zero client-side data fetching or computation.** Any temptation to "compute the delta client-side" is a spec violation — it must be a `DERIVED_OBSERVATION` or it must not exist.
 - **CSP-locked:** no inline scripts; no third-party scripts; no remote fonts required for correctness; images limited to official unmodified CoinGecko/GeckoTerminal brand assets served same-origin. Suggested policy baseline: `default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'`.
 - **Attribution is server-injected** from the manifest — single source of truth (FR-24). The FE never authors attribution strings.
@@ -102,17 +102,17 @@ Analysts paste notes into newsletters — the note must export cleanly with cita
 ## 8. Performance and security
 
 - Zero runtime JS beyond banner components' needs → no hydration data paths, no third-party code, minimal attack surface.
-- All rendering occurs from publish-time artifacts; no secrets, signed URLs, or raw licensed bodies ever reach the FE (SPEC-BE §18).
-- Static assets immutable-hash-named; HTML regenerated per publication; CSP baseline per §3.
+- All rendering occurs server-side from the published artifacts in Turso; no secrets, signed URLs, or raw licensed bodies ever reach the FE (SPEC-BE §18).
+- Immutable artifacts served with long-lived immutable cache headers keyed by content hash; HTML is server-rendered per request from the same canonical bytes; `delivery.json` alone is served `no-store`; CSP baseline per §3.
 
 ## 9. Stack
 
 | Concern | Choice |
 |---|---|
-| Build | Astro static build (plain Vite acceptable) emitting CSP-locked HTML from artifact JSON at publish time |
+| Build | Astro SSR mode with the Vercel adapter, emitting CSP-locked HTML from canonical artifact bytes served from Turso (SPEC-BE §17) |
 | Client JS | None, except the minimal banner/copy affordances; no framework runtime shipped |
 | Styling | Server-composed CSS; no CSS-in-JS; design tokens from `SPEC-UIUX.md` §4 |
-| Sparklines | Publish-time SVG generation from recorded candles in the publisher (not the FE) |
+| Sparklines | Server-side SVG generation from recorded candles in the publisher (not the FE), shipped as immutable assets keyed by content hash |
 | Templates | Typed from the SPEC-BE entity schemas — the FE type definitions mirror graph.json/note.json exactly |
 
 ## 10. Test strategy

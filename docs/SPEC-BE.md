@@ -14,8 +14,9 @@ One scheduled autonomous run resolves one pre-registered Solana token (`jupiter-
 
 | Concern | Choice | Rationale |
 |---|---|---|
-| Runtime | Node 22 LTS, TypeScript `strict` | Long-term support; one language across scheduler, verifier, publisher |
-| Durable state | `better-sqlite3` (WAL, foreign keys, unique publication constraints) | Synchronous transactions fit the lease/idempotency constraints exactly; no external queue in v1 |
+| Runtime | Node 22 LTS, TypeScript `strict`, running as **stateless serverless tick functions on Vercel** (one invocation per tick; not a single long-lived process) | Long-term support; one language across scheduler, verifier, publisher; Vercel Cron (Pro, minute-level) invokes the tick function on the production cadence |
+| Durable state | **Turso/libSQL** (HTTP-based, serverless-safe; transactions, foreign keys, unique publication constraints) | Same transactional semantics the lease/idempotency constraints require, reachable over HTTP from serverless functions; no filesystem writes anywhere; no external queue in v1 |
+| Serving | **Astro SSR (Vercel adapter)** — artifact routes server-render from Turso and emit the exact canonical artifact bytes, with zero client JS | Serverless functions have read-only filesystems, so static build-at-publish is impossible; SSR from Turso keeps the BE↔FE artifact contract byte-identical (§17) with immutable cache headers keyed by content hash |
 | HTTP | Native `fetch` (undici) with bounded timeouts | No extra dependency; timeouts enforced per call |
 | Schema validation | `zod`, versioned provider-response schemas | Schema version stored per `Acquisition`; schema drift is an acquisition failure, not a guess |
 | Decimal math | `decimal.js`; decimal strings stored | Candle returns and derived metrics in exact decimal (§7); no float drift |
@@ -23,7 +24,7 @@ One scheduled autonomous run resolves one pre-registered Solana token (`jupiter-
 | Solana | `@solana/web3.js` + pinned `@meteora-ag/dlmm` (read-only decode with version-matched IDL) | No hand-rolled layout decode; read methods only |
 | Hashing | `node:crypto` SHA-256 | Raw and canonical hash layers (§15) |
 | Tests | Vitest + explicit fixtures/fake providers | Fixture matrix (§20); live checks are separate and never required for deterministic tests |
-| Scheduler | Single process per target; DB-time-authoritative ticks | §5 |
+| Scheduler | Stateless tick invocations per target; DB-time-authoritative ticks (§5) | One serverless function invocation per tick; leases and idempotency enforced in Turso transactions |
 
 **Forbidden at runtime:** any keypair material, `requestAirdrop`, `sendTransaction`, transaction simulation, signing APIs, query-string API keys, unbounded page loops, arbitrary URL fetches.
 
@@ -44,7 +45,7 @@ TargetConfig {
 }
 ```
 
-Any change to target, pool, threshold, schedule, finality buffer, or freshness policy creates a new `config_hash`. The judge path displays the hash before running. The 60-second `demo` profile is a labelled wall-clock acceleration only; it changes no market-data behavior and never ships in production config.
+Any change to target, pool, threshold, schedule, finality buffer, or freshness policy creates a new `config_hash`. The judge path displays the hash before running. The 60-second `demo` profile is a labelled wall-clock acceleration only; it changes no market-data behavior and never ships in production config. Because the minimum Vercel Cron granularity is 1 minute, the demo profile invokes ticks explicitly through an **authenticated manual tick-trigger route** rather than a per-minute cron.
 
 ## 3. Day-1 verification gates (G1–G12)
 
@@ -78,17 +79,17 @@ Empirical go/no-go checks against current services. **All gates pass before any 
 | **Classify graph** | Normalize observations, order events in time, derive configured movement and pool metrics, generate candidate hypotheses and alternatives, compute sufficiency | Immutable `EvidenceGraph`, `SufficiencyVerdict`, `graph_hash` |
 | **Narrate** | LLM receives only the frozen graph and approved IDs; selects hypothesis order and deterministic sentence IDs/slots; no tools, network, or write access (§16) | `LlmAttempt[]`, model/prompt versions, output hash, validation result |
 | **Validate** | Deterministic checks: schema, numeric citations, source IDs, allowed hypotheses/sentences, causal language, verdict equality, word limit, attribution | `ValidationReport`; invalid model text discarded entirely |
-| **Publish** | Atomically write graph, status-appropriate note, manifest, validation report under the run ID. Deterministic note used if LLM output fails or is unavailable | `published_run_id` unique, `note_hash`, `graph_hash`, `run_hash`, publication timestamp |
+| **Publish** | In one Turso transaction, write the canonical bytes of graph, status-appropriate note, manifest, and validation report, keyed by content hash under the run ID. Deterministic note used if LLM output fails or is unavailable | `published_run_id` unique, `note_hash`, `graph_hash`, `run_hash`, publication timestamp |
 
 ## 5. Scheduler, durable state, idempotency, restart, replay
 
 ### Scheduling and storage
 
-- One scheduler process per target; persistent SQLite with WAL, foreign keys, unique publication constraints.
-- Production cadence every 15 minutes at :00/:15/:30/:45 UTC; the judge-only 60-second profile is visibly different and never presented as production.
-- Tick key: `tracewhy:v1:jup:{scheduled_at}`. Target lease prevents concurrent active runs; heartbeat plus expiry.
+- Each tick is **one stateless serverless function invocation** on Vercel; durable state lives entirely in Turso/libSQL (transactions, foreign keys, unique publication constraints). No filesystem writes anywhere in production.
+- Production cadence: Vercel Cron (Pro, minute-level supported) every 15 minutes at :00/:15/:30/:45 UTC, invoking the tick function; the judge-only 60-second profile is visibly different, invoked explicitly via an authenticated manual tick-trigger route, and never presented as production.
+- Tick key: `tracewhy:v1:jup:{scheduled_at}`. Target lease prevents concurrent active runs; heartbeat plus expiry, enforced in Turso transactions.
 - **Database time is authoritative for scheduling**; host time recorded only for diagnostics.
-- Raw artifacts stored by content hash in a local run directory; a database record for every file.
+- Artifacts stored as bytes keyed by content hash in Turso; a database record for every stored object. Large licensed raw bodies may additionally be stored in Vercel Blob keyed by the same hash (§19) — never on a serverless filesystem.
 - No MVP cooldown suppresses any tick. The scheduler retains the most recent `CONTEXT_SUFFICIENT` run within one hour for the liquidity-prior rule.
 
 ### Idempotency and restart
@@ -336,7 +337,7 @@ Verification requires: (1) pool account exists, owned by the expected DLMM progr
 | `Sufficiency` | `SufficiencyVerdict`, required checks and outcomes, missing optional/required inputs, allowed note class, `graph_hash`, deterministic reasons |
 | `SentencePlan` | Sentence ID/version, ordered approved hypothesis IDs, typed fact-slot IDs, deterministic text hash, agent-assertion validation result |
 | `Note` | `note_id`, run ID, mode, evidence anchor, headline, facts, contemporaneous events, candidate hypotheses, missing/unknown text, verdict, word count, narration mode, sentence-plan hash, model/prompt versions, validation report, attribution, `source_text` sections |
-| `Publication` | Run/note/graph hashes, canonical note hash, output paths, published at, content hash chain `previous_publication_hash`, `supersedes` link |
+| `Publication` | Run/note/graph hashes, canonical note hash, stored-byte keys (content-hash keyed in Turso), published at, content hash chain `previous_publication_hash`, `supersedes` link |
 | `Delivery` | `delivery_id`, run ID, `delivery_status` (`PENDING` / `SENT` / `FAILED`), channel (`TELEGRAM` in the slice), attempt count, next-attempt backoff timestamp, terminal timestamp, failure reason, delivered permalink + run/note hash short forms. Delivery rows are written in their own transactions, strictly after the run's `Publication` is committed; they never write to `Run`, lease, or publication rows |
 | `SchedulerState` | Target/config hash, next due tick, last completed tick, active run/lease, last accepted graph hash, last publication hash, last `CONTEXT_SUFFICIENT` run within one hour for liquidity prior, schema version, updated at |
 
@@ -354,7 +355,7 @@ This table is the binding schema of record for the repo; `SPEC-FE.md` §9 mirror
 - **Sentence-plan hash:** canonical hash of approved sentence IDs and typed fact slots; deterministic sentence text has its own hash.
 - **Run hash:** canonical hash of run metadata, graph hash, validation report, publication manifest.
 - Hash chaining detects modification; it claims no trusted timestamp or notarization.
-- Raw licensed responses stay in the private local run bundle; public artifacts carry hashes, call metadata, necessary short excerpts, source links.
+- Raw licensed responses stay in the private run bundle (Turso; §19); public artifacts carry hashes, call metadata, necessary short excerpts, source links.
 
 ### Missing-data taxonomy
 
@@ -396,7 +397,11 @@ The hackathon slice's single-target Telegram push does **not** apply this rule: 
 
 ### Publication entity
 
-`Publication` carries run/note/graph hashes, canonical note hash, output paths, `published_at`, `previous_publication_hash` (content hash chain), and `supersedes` link. Publication is atomic: graph, note, manifest, and validation report are written under the run ID as one transaction; a unique `published_run_id` + `note_hash` makes duplicate publication impossible.
+`Publication` carries run/note/graph hashes, canonical note hash, stored-byte keys (content-hash keyed), `published_at`, `previous_publication_hash` (content hash chain), and `supersedes` link. Publication is atomic: the canonical bytes of graph, note, manifest, and validation report are written under the run ID as one Turso transaction; a unique `published_run_id` + `note_hash` makes duplicate publication impossible.
+
+### Serving the artifacts
+
+Because serverless functions have read-only filesystems, there is no build-at-publish static emission. The Astro SSR app (Vercel adapter) **server-renders artifact routes from the canonical bytes stored in Turso**, emitting byte-identical output to the pre-hosting contract: `manifest.json`, `graph.json`, `note.json`, `/runs/index.json`, and `/runs/{run_id}/delivery.json`. Immutable artifacts get long-lived immutable cache headers keyed by their content hash; `delivery.json` alone stays mutable with `no-store` (see its row below). The judge-path evidence (hashes, banners, attribution) is byte-identical — only where the bytes are stored and how they are served changed.
 
 ### BE↔FE interface contract (normative)
 
@@ -425,7 +430,7 @@ Binding rules: every numeric in rendered markup carries `data-fact-id` resolving
 
 ## 19. Retention and operations
 
-- **Run-bundle retention:** local run bundles (raw bodies by content hash, DB record per file) are the system of record; the v1 hosted archive publishes the public projection (hashes, metadata, permitted excerpts). Retention horizon for raw bodies: minimum through judging + 90 days, then per RECTOR retention policy (G10).
+- **Run-bundle retention:** run bundles stored in Turso (raw bodies by content hash, DB record per stored object; oversized licensed raw bodies may use Vercel Blob keyed by the same hash) are the system of record; the v1 hosted archive serves the public projection (hashes, metadata, permitted excerpts) via SSR. Retention horizon for raw bodies: minimum through judging + 90 days, then per RECTOR retention policy (G10).
 - **Dead-man monitoring (v1):** external uptime ping on the scheduler's publication heartbeat — a reliability product that dies silently is worse than no product.
 - **Secret-redaction release gate:** a pre-release checklist run on every published bundle: no keys, no credential-bearing URLs unredacted, no raw licensed bodies beyond permitted excerpts, no fabricated results.
 - **Operations telemetry:** `/key` plan/rate/credit checks for health only; `provider_lag_p50/p95` per field group refreshed daily after Day 1.

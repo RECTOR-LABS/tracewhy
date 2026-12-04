@@ -105,7 +105,7 @@ The §3 personas carry a genuine, recurring, liability-bearing task (§2). The w
 Two structural reasons remain; a third historical objection — "nothing arrives" — was answered by the push re-tier (ADR-9): the slice's post-publication Telegram push delivers the artifact's summary + permalink to a pre-registered chat on every configured move or terminal failure, so the product no longer depends on anyone polling a page (hosted permalinks and multi-channel/multi-target reach remain v1 work).
 
 1. **One hard-coded target.** JUP on one Meteora DLMM pool serves maybe a few hundred people on earth (Jupiter DAO contributors, JUP-heavy treasuries, Solana blue-chip newsletter authors). Everyone else needs their own watchlist; pre-registration is the judge-path design, not a product.
-2. **Local artifact, no identity, no retention story.** Localhost file publication with no URL a colleague can open.
+2. **Unserved artifact, no identity, no retention story.** Publication stuck on a local filesystem with no URL a colleague can open.
 
 ### Why production v1 passes — for a niche
 
@@ -148,8 +148,8 @@ The replay is a separate demonstration of recorded evidence — never the fresh 
 
 Goal set, in priority order:
 
-1. **Hosted evidence archive:** per-run permalinks, hash-verification view, runs index — the static page becomes a public product surface.
-2. **Multi-channel outbound push expansion** (Discord/email alongside the slice's Telegram delivery) governed by the already-designed material-evidence dedupe, with per-channel quiet hours. Judge-grade every-tick local artifacts unchanged underneath.
+1. **Hosted evidence archive:** per-run permalinks, hash-verification view, runs index — the served artifact becomes a public product surface.
+2. **Multi-channel outbound push expansion** (Discord/email alongside the slice's Telegram delivery) governed by the already-designed material-evidence dedupe, with per-channel quiet hours. Judge-grade every-tick published artifacts unchanged underneath.
 3. **Self-serve multi-target registration** with registration-time identity proof (FR-02 repositioned); per-target thresholds/cadence under FR-01 config hashing.
 4. **Tiered notes** (flash + deep-dive) behind the same validator; expanded sentence library.
 5. **WS trade-stream supplement** (recorded, hash-chained) if gate G12 proves it out; REST evidence plane unchanged.
@@ -170,7 +170,7 @@ Goal set, in priority order:
 | One pre-registered hard-coded target (JUP coin/mint/pool) | HACKATHON-ONLY | v1 PROMOTE: multi-target registration; FR-02 becomes registration-time verification; judge demo keeps the single JUP target |
 | No trade execution, signing, funded swaps, Squads, multisig, signing Blinks | KEEP-OUT (permanent) | Track FAQ sanctions research agents; execution is LPVerdict's lane; FalseFill's custody risk stays parked; neutrality is the moat. Never promote |
 | No screener/portfolio/wallet/dashboard | KEEP-OUT (permanent) | Saturated landscape; dilutes the evidence-boundary identity |
-| Local/static publication only; no external notification | RE-TIERED (slice) | Slice now includes Telegram-only post-publication push (SPEC-BE §22; ADR-9). v1 PROMOTE: hosted archive + multi-channel push under the material-evidence dedupe; judge artifact unchanged |
+| Publication with no external serving or notification | RE-TIERED (slice) | Slice now includes Telegram-only post-publication push (SPEC-BE §22; ADR-9). v1 PROMOTE: hosted archive + multi-channel push under the material-evidence dedupe; judge artifact unchanged |
 | Fixed 15-minute cadence, single trigger type | HACKATHON-ONLY | v1 PROMOTE: per-target cadence/thresholds in `TargetConfig` + `on_demand` trigger; classifier untouched; `DEMO SCHEDULE` never ships to production config |
 | Plain REST polling only | HACKATHON-ONLY (slice) | REST stays the evidence plane (hashable raw bytes); v1 PROMOTE a bounded, recorded, hash-chained WS trade supplement per G12; load-bearing candles stay REST |
 | Sentence library sized for one token | HACKATHON-ONLY | v1 PROMOTE: expanded library + constrained multi-section notes; the selection-only mechanism is KEEP-OUT-of-change |
@@ -181,7 +181,7 @@ Goal set, in priority order:
 | No NL research prompt | NL chat KEEP-OUT (permanent); structured target registration PROMOTE (v1) | Open-ended chat destroys determinism claims |
 | No raw licensed response republication | KEEP-OUT (v1) | Hashes/excerpts/metadata public, raw bodies private; v1 adds a public "verify this note" page re-deriving hashes from the judge's own key |
 | Fixed global thresholds (3%/8%, caps, freshness) | HACKATHON-ONLY as global constants | v1 PROMOTE per-target configuration with the same config-hash discipline; defaults stay JUP-tuned |
-| SQLite/WAL single-process scheduler | KEEP-OUT for v1; growth replaces with Postgres + job queue for multi-tenant | Publication invariants (unique `published_run_id`, lease+heartbeat) port forward; no re-architecture before tenancy demands it |
+| Single-target scheduler on shared serverless compute | KEEP-OUT for v1; growth replaces with Postgres + job queue for multi-tenant | Publication invariants (unique `published_run_id`, lease+heartbeat, on Turso) port forward; no re-architecture before tenancy demands it |
 | No holder data, megafilter, top traders, wallet PnL | Megafilter/top-traders/wallet-PnL KEEP-OUT (different products); holder/security data growth PROMOTE | CoinGecko Analyst advertises holder/security data — legitimate future observation classes, each needing its own causal rules before appearing in a note |
 | Single LLM provider, two attempts | HACKATHON-ONLY | v1 PROMOTE provider failover list + hard per-run cost cap; fallback note stays the outage floor; ADR-6 |
 | No auth/users/billing/multi-tenancy | HACKATHON-ONLY | v1 PROMOTE minimal auth + plans (goal 8 above) |
@@ -189,7 +189,7 @@ Goal set, in priority order:
 | Replay from live-run bundles | PROMOTE (already core) | In production this is the audit log / evidence archive; retention is a feature; REPLAY banner discipline forever |
 | 60s `DEMO SCHEDULE` profile | HACKATHON-ONLY | Production uses real cadence + `on_demand`; the demo profile never ships to production config |
 
-**Explicitly still an MVP (phase-0 honest list):** hard-coded single target and pool family; localhost/static-only publication with Telegram-only push to one pre-registered chat; fixed global cadence and thresholds; sentence library tuned to JUP fixtures; REST-only acquisition; single LLM provider with no failover; no users/auth/tenancy/billing; no retention policy beyond the local run bundle; no self-monitoring of the monitor; no hosted permalink a third party can open and hash-verify.
+**Explicitly still an MVP (phase-0 honest list):** hard-coded single target and pool family; publication served from a single hosted deployment (Turso-backed SSR) with Telegram-only push to one pre-registered chat; fixed global cadence and thresholds; sentence library tuned to JUP fixtures; REST-only acquisition; single LLM provider with no failover; no users/auth/tenancy/billing; no retention policy beyond the run bundle; no self-monitoring of the monitor; no hosted permalink a third party can open and hash-verify.
 
 ### Phase 2 — growth
 
@@ -234,10 +234,10 @@ Scheduler must run continuously no later than **Day 7** (≈2026-12-08) through 
 
 Both routes are sanctioned by the page: *"A link to your live app or demo. If there's no UI (an agent or bot), link the repo."*
 
-- **Route A (recommended):** host the static evidence-page archive publicly; present it as the "live app/demo" link. Shows the actual artifact with banners and attribution; the archive is the v1 product surface arriving early.
+- **Route A (recommended):** host the evidence-page archive publicly, served by Astro SSR from durable state; present it as the "live app/demo" link. Shows the actual artifact with banners and attribution; the archive is the v1 product surface arriving early.
 - **Route B (sanctioned fallback):** repo-as-demo. Zero hosting risk; weaker optics for a judge who wants to see the artifact.
 
-Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Hosting RESOLVED (RECTOR, 2026-12-04): Vercel Pro (LABS-1) — archive on Vercel with push-to-deploy, 15-minute ticks via Vercel Cron, scheduler state on Turso/libSQL. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
+Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Hosting RESOLVED (RECTOR, 2026-12-04): Vercel Pro (LABS-1) — the Astro SSR app serves the archive (server-rendering artifact bytes from durable state), 15-minute ticks run as stateless serverless function invocations triggered by Vercel Cron, and all durable state and canonical publication bytes live on Turso/libSQL (Cron never writes static files — serverless functions have read-only filesystems; no build-at-publish). The labeled 60-second demo profile invokes ticks via an authenticated manual tick-trigger route. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
 
 ## 11. Risks
 
