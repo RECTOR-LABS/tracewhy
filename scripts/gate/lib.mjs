@@ -12,8 +12,28 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_CG_ATTEMPTS = 3;
 const FALLBACK_RETRY_AFTER_MS = 1_000;
 const MAX_RETRY_AFTER_MS = 30_000;
-// Secret-shaped strings that must never appear in evidence payloads or tracked files.
-const KEY_LIKE_PATTERN = /(api[_-]?key|eyJ|sk-|Bearer |bot[0-9]{6,}:)[A-Za-z0-9_-]{16,}/i;
+// Secret-shaped strings that must never appear in evidence payloads or tracked
+// files. Two reach classes: key-ish labels that accept =/:/quote-separated
+// values (api_key=…, "apiKey": "CG-…", x-api-key: …) and labels whose value
+// must follow directly (eyJ…, sk-…, Bearer <token>, bot<id>:<token>).
+const KEY_LIKE_SEPARATED_LABELS = ['api[_-]?key', 'Bearer '];
+const KEY_LIKE_DIRECT_LABELS = ['api[_-]?key', 'eyJ', 'sk-', 'Bearer ', 'bot[0-9]{6,}:'];
+const KEY_LIKE_SEPARATED_BRANCH =
+  String.raw`(?:${KEY_LIKE_SEPARATED_LABELS.join('|')})["']?\s*[:=]\s*["']?`;
+const KEY_LIKE_DIRECT_BRANCH = KEY_LIKE_DIRECT_LABELS.join('|');
+export const KEY_LIKE_PATTERN = new RegExp(
+  `(${KEY_LIKE_SEPARATED_BRANCH}|${KEY_LIKE_DIRECT_BRANCH})[A-Za-z0-9_-]{16,}`,
+  'i',
+);
+const KEY_LIKE_TAIL = String.raw`[A-Za-z0-9_-]{16,}`;
+
+/** Which key-like branch matched `text` (for scan reports; never echoes content). */
+export function keyLikeLabel(text) {
+  for (const branch of [KEY_LIKE_SEPARATED_BRANCH, ...KEY_LIKE_DIRECT_LABELS]) {
+    if (new RegExp(`(${branch})${KEY_LIKE_TAIL}`, 'i').test(text)) return branch;
+  }
+  return 'unknown';
+}
 // Query parameter names whose values count as credentials in RPC URLs.
 const CREDENTIAL_PARAM_PATTERN = /(api[_-]?key|key|token|secret|password|credential|signature)/i;
 

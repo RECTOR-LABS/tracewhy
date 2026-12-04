@@ -4,9 +4,19 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { KEY_LIKE_PATTERN, keyLikeLabel, sha256Hex } from '../gate/lib.mjs';
 
-const ALTERNATIVES = ['api[_-]?key', 'eyJ', 'sk-', 'Bearer ', 'bot[0-9]{6,}:'];
-const KEY_LIKE_PATTERN = new RegExp(`(${ALTERNATIVES.join('|')})[A-Za-z0-9_-]{16,}`, 'i');
+// Fingerprints (sha256 of the exact matched substring) of known non-secret
+// placeholder fixtures in docs of record; only these exact substrings are
+// exempt. Any other key-shaped content still fails the scan.
+const ALLOWED_MATCH_FINGERPRINTS = new Set([
+  // implementation plan, Task 2 Step 1: redactUrl fixture placeholder (api_key=k + 16 digits)
+  'b2d62e3f5d225e6916a76b599d9a766e4474e96866547f13b991f3e9118a895d',
+]);
+const globalKeyLikePattern = new RegExp(
+  KEY_LIKE_PATTERN.source,
+  `${KEY_LIKE_PATTERN.flags}g`,
+);
 
 const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
 const files = execSync('git ls-files --cached --others --exclude-standard -z', {
@@ -15,13 +25,6 @@ const files = execSync('git ls-files --cached --others --exclude-standard -z', {
 })
   .split('\0')
   .filter(Boolean);
-
-function matchedAlternative(line) {
-  for (const alternative of ALTERNATIVES) {
-    if (new RegExp(`(${alternative})[A-Za-z0-9_-]{16,}`, 'i').test(line)) return alternative;
-  }
-  return 'unknown';
-}
 
 const findings = [];
 for (const relative of files) {
@@ -33,8 +36,19 @@ for (const relative of files) {
   }
   const lines = text.split('\n');
   for (let index = 0; index < lines.length; index += 1) {
-    if (KEY_LIKE_PATTERN.test(lines[index])) {
-      findings.push({ file: relative, line: index + 1, pattern: matchedAlternative(lines[index]) });
+    let disallowed = false;
+    let allowed = false;
+    for (const match of lines[index].matchAll(globalKeyLikePattern)) {
+      if (ALLOWED_MATCH_FINGERPRINTS.has(sha256Hex(new TextEncoder().encode(match[0])))) {
+        allowed = true;
+      } else {
+        disallowed = true;
+      }
+    }
+    if (disallowed) {
+      findings.push({ file: relative, line: index + 1, pattern: keyLikeLabel(lines[index]) });
+    } else if (allowed) {
+      console.log(`${relative}:${index + 1}: allowlisted fixture [REDACTED]`);
     }
   }
 }
