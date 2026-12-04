@@ -135,7 +135,7 @@ Mapped 1:1 to the listing's requirements. Status reflects the docs-only baseline
 
 | # | Listing requirement | Where satisfied | Status |
 |---|---|---|---|
-| 1 | Link to live app or demo (repo link sanctioned for agents/bots) | Hosted evidence-page archive is the primary demo link; repo is the sanctioned fallback (`docs/PRD.md` §Hosting) | Planned — decision recorded in ADR-7 |
+| 1 | Link to live app or demo (repo link sanctioned for agents/bots) | Production URL **https://tracewhy.rectorspace.com** — hosted evidence-page archive on Vercel Pro (LABS-1); DNS via Cloudflare/rectorspace.com at deployment; repo is the sanctioned fallback (ADR-7, `docs/PRD.md` §Hosting) | Planned — decision recorded in ADR-7 |
 | 2 | Public repository | This repo | Ready |
 | 3 | Demo video ≤ 3 minutes, viewable by anyone with the link | Storyboard in `docs/SPEC-UIUX.md` §Demo storyboard (exactly 3:00) | Planned — recorded after fresh-run capture |
 | 4 | README with setup instructions | This document + `docs/SPEC-BE.md` §Operations | This baseline; finalized with code |
@@ -143,6 +143,7 @@ Mapped 1:1 to the listing's requirements. Status reflects the docs-only baseline
 | 6 | "How CoinGecko API is used" section | This document, above | Ready |
 | 7 | "How Solana is used" section | This document, above | Ready |
 | 8 | Two to four screenshots/GIFs | Config/graph/note/replay views per `docs/SPEC-UIUX.md` screen inventory | Planned — captured from live runs |
+| — | Brand assets (not listing-required; product polish) | Logo (SVG wordmark + mark), favicon set, og-image — spec in `docs/SPEC-UIUX.md` §Brand assets | Planned — built at implementation phase, before demo recording |
 | 9 | Attribution wherever data is shown | FR-24 in `docs/SPEC-BE.md`; placement rules in `docs/SPEC-UIUX.md` | Specified |
 | 10 | All product work new from 2026-12-01 | TraceWhy is an all-new project; no pre-existing component exists, so no separate-features section is required | Stated |
 | 11 | One project, one track | Entered in AI Agents only | Stated |

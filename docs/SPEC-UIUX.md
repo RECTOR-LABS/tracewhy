@@ -194,3 +194,27 @@ Adopted from four verified reference analyses (extracted 2026-12-04, `.long-tail
 | Cal.com (current tree) | **MIT** | Dialog `type="confirmation"` pattern with `preventCloseOnOutsideClick`, semantic-tier vocabulary, WCAG-auto brand-text concept | Patterns re-implemented; no Cal branding, fonts, or product copy |
 
 The state matrix (§5), note presentation (§6), banner discipline (§7), attribution placement (§8), and microcopy standards (§12) are TraceWhy's own and take precedence over any borrowed pattern: **the honesty semantics are the product; the design system is the vehicle.**
+
+## 17. Brand assets
+
+Production domain: **https://tracewhy.rectorspace.com** (Vercel Pro, LABS-1 — ADR-7; DNS via Cloudflare/rectorspace.com at deployment). All brand-asset URLs and og metadata reference this origin.
+
+**Logo direction.** Aligned to the evidence-document register (§4): a lowercase, mono-forward **"tracewhy" wordmark** set in the Geist Mono-class brand mono, plus a standalone **trace/timeline mark** — a single thread (the evidence thread) passing through a series of timeline blocks, echoing the Tracker run strip (§14). The mark must read as the same idea at favicon size. No glyph, no mascot, no invented hue.
+
+**Deliverables.**
+
+| Asset | Requirement |
+|---|---|
+| Primary logo (SVG) | Mark + wordmark as separate symbols plus a combined lockup; legible at 16px render height for the mark |
+| Monogram favicon | The mark alone, simplified for 16px |
+| Favicon set | SVG icon, `favicon.ico` (16/32), apple-touch-icon 180px, maskable PWA icons 192px and 512px |
+| Og-image | 1200×630, evidence-timeline motif (thread-through-blocks) with the banner treatment of the published note surface; wordmark present, no body copy |
+| README badge variant | Single-line shield-style badge on the repo's black/white register for the README header |
+
+**Usage rules.**
+
+- Black/white inversion brand: no invented hue anywhere in the assets; colors come only from the OKLCH token schema (§4). Ship light and dark variants of every asset; dark default mirrors the server-set `.dark` delivery.
+- One easing family and no gradients; the mark is geometric, monochrome, and legible at 16px.
+- Third-party marks (CoinGecko / GeckoTerminal) remain governed by §4 Brand assets and FR-24 — the tracewhy brand set never replaces or restyles them.
+
+**Timing.** The set is built at the implementation phase, before demo recording: the favicon set and og-image ship with the app, and the og-image appears in the recorded demo and on the published archive permalinks.

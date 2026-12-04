@@ -236,10 +236,10 @@ Scheduler must run continuously no later than **Day 7** (≈2026-12-08) through 
 
 Both routes are sanctioned by the page: *"A link to your live app or demo. If there's no UI (an agent or bot), link the repo."*
 
-- **Route A (recommended):** host the evidence-page archive publicly, served by Astro SSR from durable state; present it as the "live app/demo" link. Shows the actual artifact with banners and attribution; the archive is the v1 product surface arriving early.
+- **Route A (recommended):** host the evidence-page archive publicly at **https://tracewhy.rectorspace.com**, served by Astro SSR from durable state; present it as the "live app/demo" link. Shows the actual artifact with banners and attribution; the archive is the v1 product surface arriving early.
 - **Route B (sanctioned fallback):** repo-as-demo. Zero hosting risk; weaker optics for a judge who wants to see the artifact.
 
-Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Hosting RESOLVED (RECTOR, 2026-12-04): Vercel Pro (LABS-1) — the Astro SSR app serves the archive (server-rendering artifact bytes from durable state), 15-minute ticks run as stateless serverless function invocations triggered by Vercel Cron, and all durable state and canonical publication bytes live on Turso/libSQL (Cron never writes static files — serverless functions have read-only filesystems; no build-at-publish). The labeled 60-second demo profile invokes ticks via an authenticated manual tick-trigger route. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
+Recommendation: **host the artifact archive; the repo stays the canonical fallback.** Hosting RESOLVED (RECTOR, 2026-12-04): Vercel Pro (LABS-1) — the Astro SSR app serves the archive (server-rendering artifact bytes from durable state), 15-minute ticks run as stateless serverless function invocations triggered by Vercel Cron, and all durable state and canonical publication bytes live on Turso/libSQL (Cron never writes static files — serverless functions have read-only filesystems; no build-at-publish). The labeled 60-second demo profile invokes ticks via an authenticated manual tick-trigger route. Hosted archive URL: **https://tracewhy.rectorspace.com**. Decision record: ADR-7. Any future external push channel is an outbound scheduler HTTP call; CoinGecko webhooks are not part of hackathon access and are not used.
 
 ## 11. Risks
 
