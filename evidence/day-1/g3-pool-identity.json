@@ -1,0 +1,230 @@
+{
+  "gate": "G3",
+  "name": "pool-identity",
+  "checked_at": "2026-12-04T22:40:05.696Z",
+  "network": "solana",
+  "target": {
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "quote_mint": "So11111111111111111111111111111111111111112",
+    "dex_family": "meteora_dlmm",
+    "provider_dex_id": "meteora"
+  },
+  "endpoint": "/onchain/networks/solana/tokens/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN/pools?include=base_token,quote_token,dex&page=1",
+  "auth": "credential header (value redacted)",
+  "query_string_credentials_used": false,
+  "pools_status": 200,
+  "pools_page_count": 20,
+  "pools_page_addresses": [
+    "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz",
+    "Et6HnPjetV8AzmxNAfzKJ6ax5VM82ZB7phY465Ns5iZW",
+    "HfgjZDmexhFVD28Vkb1NbQwWeXP3uDcVTLPjSGHmRHhL",
+    "2QrWsSWrGvoAqkDC5XSGqjS752RWLaopqAaGrbugSxBL",
+    "HdsFGjjY46twFKjqHqUyT2bnRS4XCo1HaExts5CSNprU",
+    "4Ui9QdDNuUaAGqCPcDSp191QrixLzQiLxJ1Gnqvz3szP",
+    "6cDtJkcJKFEsGDhptmgvy3XtbwyRqnW3GoGcmnwVzJ7U",
+    "EZVkeboWeXygtq8LMyENHyXdF5wpYrtExRNH9UwB1qYw",
+    "3xNGdc58axYtrJ64STQz5TrdQWVtWHLR888iRBbWZnEe",
+    "Eio6hAieGTAmKgfvbEfbnXke6o5kfEd74tqHm2Z9SFjf",
+    "EoFtFBgdBXzKeqZc5dtYGvnKicWEvfEZGTZQM9eFTJ6b",
+    "BhQEFZCRnWKQ21LEt4DUby7fKynfmLVJcNjfHNqjEF61",
+    "AUgbdzNob9S8MiVHm4Qruqz3VsZGoqtMZnSzv45juDbL",
+    "9ZpFyuMaHjSbM8feuarrWf4VZN2gmLxtwEc3e471n1KN",
+    "6sT1fW2omQZxvUVnfrqSULdrauZ7tGDgdBcZcZF3Fu73",
+    "7qt1qBnQ5CNNpMH1no6jYAzuyazP5QWXsUZB7dot5kga",
+    "BEsACCmWexHxALNXE66XWWm2U1BmK41p541uAPz8dKcA",
+    "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt",
+    "HHMcXebyUakhxnZavV9LBspv8SgsphoEbfhCjz8xPGe1"
+  ],
+  "pools_page_dex_ids": [
+    {
+      "address": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz",
+      "dex_id": "orca"
+    },
+    {
+      "address": "Et6HnPjetV8AzmxNAfzKJ6ax5VM82ZB7phY465Ns5iZW",
+      "dex_id": "zerofi"
+    },
+    {
+      "address": "HfgjZDmexhFVD28Vkb1NbQwWeXP3uDcVTLPjSGHmRHhL",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "2QrWsSWrGvoAqkDC5XSGqjS752RWLaopqAaGrbugSxBL",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "HdsFGjjY46twFKjqHqUyT2bnRS4XCo1HaExts5CSNprU",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "4Ui9QdDNuUaAGqCPcDSp191QrixLzQiLxJ1Gnqvz3szP",
+      "dex_id": "orca"
+    },
+    {
+      "address": "6cDtJkcJKFEsGDhptmgvy3XtbwyRqnW3GoGcmnwVzJ7U",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "EZVkeboWeXygtq8LMyENHyXdF5wpYrtExRNH9UwB1qYw",
+      "dex_id": "raydium_clmm"
+    },
+    {
+      "address": "3xNGdc58axYtrJ64STQz5TrdQWVtWHLR888iRBbWZnEe",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "Eio6hAieGTAmKgfvbEfbnXke6o5kfEd74tqHm2Z9SFjf",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "EoFtFBgdBXzKeqZc5dtYGvnKicWEvfEZGTZQM9eFTJ6b",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "BhQEFZCRnWKQ21LEt4DUby7fKynfmLVJcNjfHNqjEF61",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "AUgbdzNob9S8MiVHm4Qruqz3VsZGoqtMZnSzv45juDbL",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "9ZpFyuMaHjSbM8feuarrWf4VZN2gmLxtwEc3e471n1KN",
+      "dex_id": "raydium_clmm"
+    },
+    {
+      "address": "6sT1fW2omQZxvUVnfrqSULdrauZ7tGDgdBcZcZF3Fu73",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "7qt1qBnQ5CNNpMH1no6jYAzuyazP5QWXsUZB7dot5kga",
+      "dex_id": "meteora"
+    },
+    {
+      "address": "BEsACCmWexHxALNXE66XWWm2U1BmK41p541uAPz8dKcA",
+      "dex_id": "meteora_damm_v2"
+    },
+    {
+      "address": "BdFK8v9bVSe9pSXSdGZfL4pzjRpeSyfrkePGiM1cZEdt",
+      "dex_id": "raydium"
+    },
+    {
+      "address": "HHMcXebyUakhxnZavV9LBspv8SgsphoEbfhCjz8xPGe1",
+      "dex_id": "meteora"
+    }
+  ],
+  "dex_family_note": "CoinGecko records the classic Meteora DLMM family as dex id \"meteora\"; distinct ids exist for its newer Meteora products (\"meteora-damm-v2\", \"meteora-dbc\", \"meteora-dlmm-pro\"). On-chain DLMM program-owner confirmation of the target pool is gate G4.",
+  "matched_pool_count": 1,
+  "matched_pool": {
+    "id": "solana_C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "type": "pool",
+    "attributes": {
+      "base_token_price_usd": "0.2164702788",
+      "base_token_price_native_currency": "0.00355530561697453",
+      "quote_token_price_usd": "60.886166827936660766382165939999580981420695702",
+      "quote_token_price_native_currency": "1.0",
+      "base_token_price_quote_token": "0.003555305617",
+      "quote_token_price_base_token": "281.269771922",
+      "address": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "name": "JUP / SOL",
+      "pool_created_at": "2024-03-19T03:11:43Z",
+      "token_price_usd": "0.2164702788",
+      "fdv_usd": "1485307657.43753",
+      "market_cap_usd": "718544777.110108",
+      "price_change_percentage": {
+        "m5": "-0.09",
+        "m15": "0.276",
+        "m30": "0.437",
+        "h1": "0.22",
+        "h6": "-1.43",
+        "h24": "-10.22"
+      },
+      "transactions": {
+        "m5": {
+          "buys": 39,
+          "sells": 1,
+          "buyers": 17,
+          "sellers": 1,
+          "unique_traders": 18
+        },
+        "m15": {
+          "buys": 89,
+          "sells": 31,
+          "buyers": 33,
+          "sellers": 10,
+          "unique_traders": 37
+        },
+        "m30": {
+          "buys": 90,
+          "sells": 31,
+          "buyers": 34,
+          "sellers": 10,
+          "unique_traders": 38
+        },
+        "h1": {
+          "buys": 107,
+          "sells": 84,
+          "buyers": 38,
+          "sellers": 21,
+          "unique_traders": 51
+        },
+        "h6": {
+          "buys": 601,
+          "sells": 318,
+          "buyers": 108,
+          "sellers": 74,
+          "unique_traders": 149
+        },
+        "h24": {
+          "buys": 1421,
+          "sells": 1130,
+          "buyers": 220,
+          "sellers": 185,
+          "unique_traders": 331
+        }
+      },
+      "volume_usd": {
+        "m5": "23177.3605840693",
+        "m15": "66720.8429755125",
+        "m30": "69226.1698405388",
+        "h1": "155755.6352729",
+        "h6": "726842.425017131",
+        "h24": "2104978.7590429"
+      },
+      "reserve_in_usd": "1450737.9698"
+    },
+    "resolved": {
+      "base_token": {
+        "id": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "symbol": "JUP",
+        "name": "Jupiter",
+        "coingecko_coin_id": "jupiter-exchange-solana"
+      },
+      "quote_token": {
+        "id": "So11111111111111111111111111111111111111112",
+        "symbol": "SOL",
+        "name": "Wrapped SOL",
+        "coingecko_coin_id": "wrapped-solana"
+      },
+      "dex": {
+        "id": "meteora",
+        "included_type": "dex",
+        "name": "Meteora"
+      }
+    }
+  },
+  "assertions": {
+    "pools_http_200": true,
+    "pools_page_within_contract": true,
+    "target_pool_present_without_substitution": true,
+    "target_pool_base_token_is_jup_mint": true,
+    "target_pool_quote_token_is_sol_mint": true,
+    "target_pool_dex_family_is_meteora_dlmm": true
+  }
+}
