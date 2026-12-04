@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactUrl, sha256Hex, writeEvidence } from './lib.mjs';
+import { KEY_LIKE_PATTERN, redactUrl, sha256Hex, writeEvidence } from './lib.mjs';
 
 describe('gate lib', () => {
   it('redacts userinfo and query credentials from RPC URLs', () => {
@@ -19,6 +19,19 @@ describe('gate lib', () => {
     // Short value: only the header-name guard can reject this payload.
     expect(() => writeEvidence('nope', { headers: { 'x-cg-pro-api-key': 'short' } })).toThrow(
       /x-cg-pro-api-key/,
+    );
+  });
+
+  it('key-like pattern reaches separated value forms and spares benign text', () => {
+    // Runtime-built: no secret-shaped literal lands in this file.
+    expect(KEY_LIKE_PATTERN.test('api_key=' + 'k'.repeat(17))).toBe(true);
+    expect(KEY_LIKE_PATTERN.test('"apiKey":"' + 'a'.repeat(20) + '"')).toBe(true);
+    expect(KEY_LIKE_PATTERN.test('x-cg-pro-api-key: ' + 'CG-' + 'a'.repeat(20))).toBe(true);
+    expect(KEY_LIKE_PATTERN.test('the x-cg-pro-api-key header carries the credential')).toBe(false);
+    expect(KEY_LIKE_PATTERN.test('https://rpc.example.com/?api_key=')).toBe(false);
+    // writeEvidence applies the same widened pattern to payloads.
+    expect(() => writeEvidence('nope', { url: 'https://h.test/?api_key=' + 'k'.repeat(17) })).toThrow(
+      /key-like/,
     );
   });
 
