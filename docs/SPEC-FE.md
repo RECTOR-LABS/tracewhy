@@ -11,7 +11,7 @@
 2. **No derived math in the browser.** Every `DERIVED_OBSERVATION` arrives pre-computed from the graph with its formula and input fact IDs; the FE prints it verbatim.
 3. **Hash fidelity.** Every numeric in rendered markup carries `data-fact-id` resolving to a graph fact, so any rendered number can be traced to the graph hash in the manifest. Sparklines are publisher-generated SVG from recorded candles — no chart runtime, no display-time recomputation, displayed numbers keep hash fidelity.
 4. **Status is structure, not styling alone.** Verdict, lifecycle, failure, narration, replay mode, and demo mode each drive distinct structural treatments (§4), so a judge reads status at a glance.
-5. **Server-rendered, CSP-locked.** Astro runs in SSR mode (Vercel adapter), server-querying Turso and emitting the exact canonical artifact bytes — server-injected attribution and banner state; zero client JS beyond the banner components' needs.
+5. **Server-rendered, CSP-locked, island-bounded.** Astro runs in SSR mode (Vercel adapter), server-querying Turso and emitting the exact canonical artifact bytes — server-injected attribution and banner state. Client JS is bounded by a two-register contract (§9.1): evidence permalinks (`/runs/{id}`) ship **zero** client JS and render as pure SSR HTML styled with Tailwind classes; the runs-index/workspace explorer may hydrate shadcn/ui islands fed exclusively by SSR-injected serialized props. `connect-src 'none'` holds everywhere — no island ever fetches.
 
 ## 2. Surface inventory
 
@@ -101,19 +101,96 @@ Analysts paste notes into newsletters — the note must export cleanly with cita
 
 ## 8. Performance and security
 
-- Zero runtime JS beyond banner components' needs → no hydration data paths, no third-party code, minimal attack surface.
-- All rendering occurs server-side from the published artifacts in Turso; no secrets, signed URLs, or raw licensed bodies ever reach the FE (SPEC-BE §18).
+- Evidence permalinks ship zero runtime JS — no hydration data paths, no third-party code, minimal attack surface. Island routes (runs index, target board) ship bounded first-party JS under §9.1's contract: SSR-serialized props in, no network I/O out.
+- All rendering occurs server-side from the published artifacts in Turso; no secrets, signed URLs, or raw licensed bodies ever reach the FE (SPEC-BE §18). Islands receive only projected, already-public artifact data.
 - Cache headers per SPEC-BE §17's three classes: content-addressed artifacts `immutable`; `/runs/index.json` and server-rendered HTML short-TTL/`no-cache` + ETag (fresh every tick); `delivery.json` alone `no-store`. CSP baseline per §3.
 
 ## 9. Stack
 
-| Concern | Choice |
-|---|---|
-| Build | Astro SSR mode with the Vercel adapter, emitting CSP-locked HTML from canonical artifact bytes served from Turso (SPEC-BE §17) |
-| Client JS | None, except the minimal banner/copy affordances; no framework runtime shipped |
-| Styling | Server-composed CSS; no CSS-in-JS; design tokens from `SPEC-UIUX.md` §4 |
-| Sparklines | Server-side SVG generation from recorded candles in the publisher (not the FE), shipped as immutable assets keyed by content hash |
-| Templates | Typed from the SPEC-BE entity schemas — the FE type definitions mirror graph.json/note.json exactly |
+### 9.1 Interactive/island boundary contract (normative)
+
+The serving invariant is zero-client-JS **evidence permalinks**, not zero-client-JS *everywhere*. The split is by surface, and it is a hard boundary:
+
+| Surface | Register | Client JS |
+|---|---|---|
+| Run evidence permalink `/runs/{run_id}/` (incl. replay views) | **Zero-JS SSR** — immutable evidence receipt; pure server-rendered HTML | None. No React, no hydration, no scripts. Styling is Tailwind classes compiled from the token layer; tooltips/banners render as static, focus-reachable markup |
+| Print view `/runs/{run_id}/print` | **Zero-JS SSR** | None by definition |
+| Runs index `/runs/` | **Island register** — interactive workspace explorer | React islands (Astro `client:visible`/`client:load`) hydrated from SSR-injected serialized props |
+| Target status board `/targets/` (v1) | Island register | Same contract as the index |
+| Attribution reference `/docs/attribution` | Zero-JS SSR | None (static document) |
+
+**Island rules (all binding):**
+
+1. **Hydration data is serialized server data only.** Islands receive their entire dataset as props injected by the SSR pass from `/runs/index.json` + per-run projection artifacts. No island performs `fetch`, `XHR`, `WebSocket`, or `EventSource` — `connect-src 'none'` is preserved *structurally*, not just by policy. A CI check asserts no `fetch(` reaches client bundles.
+2. **The permalink register never imports island components.** A shared component used on both registers must render identically with `client:ignored` — the run view is generated from server templates that emit static markup only. Evidence receipts are immutable by hash; hydrating them would be a spec violation even if CSP allowed it.
+3. **Interactivity on the index is bounded to navigation and triage**: command menu (jump between runs/steps), Sheet detail panels (run previews without leaving the index), filter-select/multi-value-input status triage with URL-serialized state, Tabs for step/evidence-source views. Nothing on the index mutates state or re-derives evidence values — the artifact-only and no-derived-math rules (§1) apply to island code verbatim.
+4. **Scripts allowed:** first-party bundled JS only (`script-src 'self'`), no inline scripts, no third-party origins, no remote fonts fetched at runtime (fonts self-hosted, `font-display: swap`).
+
+### 9.2 UI stack (pinned)
+
+| Concern | Choice | Version pin |
+|---|---|---|
+| Framework | Astro SSR mode, Vercel adapter; React islands only where §9.1 permits | Astro 5.x, React 19 |
+| Component system | **shadcn/ui**, `new-york-v4` registry (Radix-flavor — the canonical one); copy-in source, MIT | Registry `new-york-v4` |
+| Primitives | **Radix UI** under every shadcn interactive component (Dialog, Sheet, Accordion, Tabs, Tooltip, HoverCard, Popover, Command/cmdk, VisuallyHidden) | Current Radix 1.x/2.x |
+| Styling | **Tailwind CSS v4**, CSS-first config: `@import "tailwindcss"` + one token file; `@theme inline` maps semantic CSS vars to utilities; class dark mode via `@custom-variant dark (&:is(.dark *))` | Tailwind 4.x |
+| Tokens | Semantic OKLCH CSS vars (`:root` / `.dark` pairs), exposed through `@theme inline`; `tw-animate-css` for Radix state animations | — |
+| Variants/merging | `cn()` = `twMerge(clsx(...))`; CVA for component variants | cva ^0.7 |
+| Icons | Lucide React — **never emoji icons** | lucide-react |
+| Toasts | sonner (bottom-center; `toast.promise` on any island mutation affordance) | sonner 2.x |
+| Templates | Typed from the SPEC-BE entity schemas — the FE type definitions mirror graph.json/note.json exactly | — |
+| Charts | None at runtime. Sparklines remain publisher-generated SVG assets (§1.3); the Tracker run strip is hand-rolled Tailwind DOM (Tremor Raw recipe, Apache-2.0, headers retained) | — |
+
+Design-language provenance and licensing: token *schema* and motion vocabulary are adopted as values/patterns from three verified reference analyses (detailed in `SPEC-UIUX.md` §14): **dub** (reading-heavy patterns — Sheet detail panels, Radix-height accordion, progressive blur, cmdk command menu, fade-in-blur transitions; **AGPL-3.0** — patterns and token *values* only, **zero copied source**: no TSX, no verbatim `themes.css`; our `@theme` block re-expresses the values in our own OKLCH naming), **Tremor Raw** (Tracker/Badge/delta-badge recipes; **Apache-2.0** — copy-in allowed with `// Tremor X [v1.0.0]` attribution headers retained), **shadcn/ui** (token architecture, `chart-1..5` palette concept, component conventions; **MIT**), and Cal.com (Dialog confirmation pattern, semantic-tier vocabulary, WCAG-auto brand-text concept; current tree MIT, patterns re-implemented, no Cal branding/fonts).
+
+### 9.3 Token layer (`@theme inline`)
+
+One token file is the single styling source of truth; no component contains a raw palette color or a `dark:` override for a semantic token.
+
+- **Semantic surface/text tiers** (dub schema, re-expressed in OKLCH): `bg-{default,muted,subtle,emphasis,inverted}`, `border-{muted,subtle,default,emphasis}`, `content-{emphasis,default,subtle,muted,inverted}` — each a light/dark CSS-var pair; the "inverted" register flips with theme and is the primary button's fill/text.
+- **Status hues** (5 × bg/content pair per hue, dark backgrounds at 800–950-weight tints, dark content at 300-weight tints): `info` (blue — replay/unknown framing), `success` (green — sufficient, quiet tick), `warning`/`attention` (amber/orange — insufficient evidence, degraded), `error` (red — terminal failures).
+- **Replay accent:** violet is reserved exclusively for REPLAY framing (banner + accent border) so a screenshot alone betrays replay (SPEC-UIUX §7).
+- **Chart/series tokens:** `--chart-1..5` OKLCH series palette declared per shadcn convention for any future v1 chart surface; publisher SVG sparklines consume the same vars server-side so assets never hardcode hex.
+- **Brand:** black/white inversion (dub model) — the primary action is `bg-inverted`/`content-inverted`; no invented brand hue, no purple-blue gradients anywhere.
+- **Radii/shadows:** buttons/inputs `rounded-lg` (10px) at `h-10`; cards/panels `rounded-2xl`; one soft hover ring (`hover:ring-4 ring-border-subtle`) and `focus-visible:border-border-emphasis`; shadows minimal (`shadow-xs` cards, `shadow-xl` overlays).
+- **Typography:** Inter (UI) + one open display face for headings (no Cal Sans); Geist Mono-class monospace for hashes, IDs, timestamps, enum tokens; `2xs` (0.625rem) dense-label size; `tabular-nums` on every numeric; prose column ≤72ch, line-height ≥1.6.
+
+### 9.4 Component inventory per surface
+
+**Run permalink (zero-JS SSR register)** — every component renders as static, focus-reachable markup:
+
+- Verdict strip: status treatments from the §5 matrix via Badge-style chips (`success`/`warning`/`error`/`neutral` recipes, Tremor semantics) + icon + text label (never color alone).
+- Fact table: Badge class-chips, `data-fact-id` citation chips rendered as focusable `<button>`-free markup — details/summary or title-attribute tooltips that also appear on focus.
+- Events timeline: semantic list with `TIME_RELATION` badges.
+- Hypothesis cards: card pattern with UNPROVEN chips and supporting/contradictory/alternative links.
+- SOURCE TEXT blocks: labeled, distinct background/border/typography (§4.7).
+- Banners: REPLAY/DEMO — static `role="note"` landmarks, violet/`attention` treatments per §4.8.
+- Reasoning-step collapse on permalinks, where desired, uses native `<details>`/`<summary>` (zero JS) rather than Radix Accordion.
+
+**Runs index (island register)** — shadcn/ui, hydrated from SSR props:
+
+- `Command` (cmdk) command menu: jump between runs, steps, targets; keyboard-first, mounted via Dialog.
+- `Sheet` (Radix Dialog side panel): run/evidence detail previews without leaving the index — dub's reading-heavy detail-panel pattern; fade-in-blur panel transition, `prefers-reduced-motion` fallback to plain fade.
+- Radix Accordion with `--radix-accordion-content-height` animation for reasoning-step collapse inside Sheet panels.
+- `Tabs` for step detail vs evidence-source legend; filter-select + multi-value-input for status triage, filter state serialized to search params (shareable URLs).
+- Tracker-style run timeline strip as the index's signature row (SPEC-UIUX §14): per-step blocks with inverted-chrome HoverCard tooltips (step name + duration + verdict), `hoverEffect` on.
+- Delta badges for score/state changes between steps; EmptyState pattern for zero-run and filtered-to-nothing states; Skeleton placeholders shaped like the real rows.
+
+### 9.5 Motion conventions
+
+One easing, transform/opacity only: `cubic-bezier(0.16, 1, 0.3, 1)` (ease-out-expo). Named set via `tw-animate-css` + keyframes: `scale-in 0.2s` (dialogs), `fade-in 0.2s`, `fade-in-blur 0.5s` (panel/page entrances), `slide-*-fade 0.4s` with 2px offsets (tooltips/popovers — micro-motion, never 8px+), sheet slide in/out 0.2s, accordion 300ms on the Radix height var, `spinner`/`blink` loading. **Never `transition: all`.** Every animation carries a `@media (prefers-reduced-motion: reduce)` fallback to opacity-only or none; motion is never required for comprehension (§6).
+
+### 9.6 Anti-slop floor (binding, all surfaces)
+
+Token-only colors and fonts; one primary button style (the inversion pair); capped content container; no card-in-card; no gradients as decoration; no tracked-caps labels; no invented metrics; designed loading/empty/error states for every list and panel; `:focus-visible` indicators everywhere (≥3:1); WCAG AA contrast in light **and** dark; `prefers-reduced-motion` respected; Lucide icons only.
+
+### 9.7 CSP preservation rules
+
+1. Evidence permalinks compile to zero `<script>` tags; a build check fails on any script emitted for `/runs/{id}` routes.
+2. Island routes emit only bundled first-party scripts from `script-src 'self'`; no inline handlers, no third-party origins.
+3. No island performs network I/O (§9.1 rule 1) — `connect-src 'none'` is asserted by CI scanning client bundles for `fetch`/`XMLHttpRequest`/`WebSocket`/`EventSource` and by policy header.
+4. Fonts self-hosted same-origin; images limited to official unmodified brand assets, same-origin (`img-src 'self'`).
+5. `style-src 'self'`: token CSS is compiled, never injected at runtime; no island injects runtime `<style>` (shadcn `ChartStyle`-style scoped injection is not used — no runtime charts).
 
 ## 10. Test strategy
 
@@ -122,6 +199,6 @@ Analysts paste notes into newsletters — the note must export cleanly with cita
 - **Banner invariants:** `mode=REPLAY` ⇒ banner present with original + replay timestamps; demo profile ⇒ badge present; production run ⇒ neither. Assert absence as well as presence.
 - **Delivery row invariants:** quiet-tick and replay fixtures render `NOT_SENT` and never `SENT`; a `FAILED` delivery never changes the rendered verdict, lifecycle, or note body; the row contains no causal language (same forbidden-template scan as note text); regenerating `delivery.json` after delivery transitions never invalidates the manifest hash chain.
 - **Attribution injection:** attribution strings originate from the manifest; tampering the manifest attribution changes the render (proves single source of truth); FE templates contain no attribution literals.
-- **CSP enforcement:** build output contains no inline scripts/handlers; automated check that `connect-src` targets are unreachable (no client fetches compiled in).
+- **CSP enforcement:** build output contains no inline scripts/handlers; automated check that `connect-src` targets are unreachable (no client fetches compiled in). Route-level assertions: `/runs/{id}` and print routes emit **zero** `<script>` tags; island routes contain only first-party bundles; client bundles are scanned for `fetch(`/`XMLHttpRequest`/`WebSocket`/`EventSource` and fail on any hit; shared components render byte-identical markup with and without hydration (`client:ignored` check, §9.1 rule 2).
 - **Accessibility:** automated axe run per fixture view (zero serious/critical); manual keyboard pass; contrast assertions on the status color matrix; banner/screen-reader text assertions.
 - **Print:** smoke-render the PDF path for the judged note shape; verify citation permalinks and banner text lines survive.

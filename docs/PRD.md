@@ -70,6 +70,7 @@ The listing itself surfaces idea #2 — a ""Why did it move?" agent" — and lin
 - Fresh scheduler proof and a separately labeled replay for any non-`CONTEXT_SUFFICIENT` outcome.
 - Reproducible negative tests: no CoinGecko → no evidence-based note; no LLM → still a deterministic note.
 - Post-publication push delivery: every configured-move run (or terminal failure) delivers a validated summary + permalink of its published artifact to a pre-registered Telegram chat — never blocking or mutating the run (SPEC-BE §22; ADR-9).
+- **A world-class evidence-reading surface.** The served artifact is judged by eyes as well as by hashes: the UI ships on the pinned shadcn/ui (new-york-v4) + Tailwind CSS v4 + Radix stack with a semantic OKLCH token system, a designed state matrix for every verdict/failure/replay state, and the run-timeline Tracker strip as the signature moment (SPEC-UIUX §14; ADR-10). Calm, citation-grade typography and deliberate micro-interaction polish are part of the moat — a fail-closed agent deserves a surface that visibly costs effort, because polish here reads as rigor.
 
 ### Non-goals (hackathon slice)
 
@@ -80,6 +81,7 @@ The listing itself surfaces idea #2 — a ""Why did it move?" agent" — and lin
 - No arbitrary user-supplied URL, ticker, mint, or natural-language research prompt.
 - No raw licensed response republication by default.
 - No external notification cooldown; all published artifacts publish every tick.
+- **No "minimal UI" or "styling later" framing — explicitly rejected as a non-goal.** "Docs-only design" does not mean "unstyled HTML is acceptable." Shipping an unstyled or default-styled artifact page would misread the product: the permalink *is* the deliverable a judge and a newsletter author read. The bar is deliberate, designed polish on the pinned stack (ADR-10) — what is refused is decorative breadth (dashboards, metric tiles, gradients-as-depth), not craft.
 
 ### Anti-goals — failure even if the demo looks good
 

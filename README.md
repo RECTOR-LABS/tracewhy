@@ -4,6 +4,8 @@
 
 > **Status: docs-only baseline.** This repository currently contains the product documentation set only. There is no product code, no dependencies, and no runnable artifact yet. Implementation begins only after RECTOR approves the design and the Day-1 verification gates (see `docs/SPEC-BE.md`, §Gates). Everything below describes the committed design and the submission contract the implementation must satisfy.
 
+**UI stack (pinned):** Astro SSR (Vercel adapter) serving artifacts from Turso · **shadcn/ui** (`new-york-v4` registry) · **Tailwind CSS v4** (CSS-first `@theme inline`, semantic OKLCH tokens, class dark mode) · **Radix UI** primitives · Lucide icons · sonner. Evidence permalinks (`/runs/{id}`) render as pure zero-JS SSR HTML under CSP `connect-src 'none'`; the runs index hydrates shadcn islands from SSR-serialized props only — no client-side fetching anywhere (SPEC-FE §9.1). Design language adapted from dub (patterns/tokens only — AGPL discipline), Tremor Raw (Apache-2.0, headers retained), shadcn/ui (MIT), and Cal.com (MIT, re-implemented patterns) — see `docs/SPEC-UIUX.md` §16 and `docs/DESIGN-ADR.md` ADR-10.
+
 ---
 
 ## Documentation index

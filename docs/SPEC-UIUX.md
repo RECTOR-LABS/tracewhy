@@ -58,13 +58,23 @@ Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are nev
 
 ## 4. Visual language
 
+Design language of record: **shadcn/ui (new-york-v4) + Tailwind CSS v4 + Radix UI**, tokens and motion pinned in `SPEC-FE.md` §9.2–9.5. This section defines how that system reads on TraceWhy's evidence-document register; the UI bar is **world-class production polish — "not design AI slop"** — explicitly *not* a minimal/"just works" framing (PRD §5).
+
 | Token | Value | Use |
 |---|---|---|
-| Type scale | One serif or humanist sans for note prose; monospace for hashes, IDs, timestamps, enum tokens | Prose reads as a document; evidence reads as machine-verifiable |
-| Density | Generous line height (≥1.6); single column, max ~72ch for prose | Newsletter-paste friendly |
-| Color semantics | Sufficiency: calm positive; `CAUSE_UNKNOWN`: neutral blue-gray "unknown is a normal answer"; `INSUFFICIENT_EVIDENCE`: amber "missing inputs"; `TerminalFailure`: red for identity/RPC/dependency failures; quiet tick: gray-blue "nothing configured moved" | Color never sole carrier (§10) |
+| Type scale | Inter for UI chrome; one open display face for headings (no Cal Sans); Geist Mono-class monospace for hashes, IDs, timestamps, enum tokens | Prose reads as a document; evidence reads as machine-verifiable |
+| Density | Generous line height (≥1.6); single column, max ~72ch for prose; `2xs` (0.625rem) dense labels; `tabular-nums` on every numeric | Newsletter-paste friendly |
+| Surface tiers | dub semantic schema re-expressed in OKLCH: `bg-{default,muted,subtle,emphasis,inverted}`, `border-{muted,subtle,default,emphasis}`, `content-{emphasis,default,subtle,muted,inverted}` — light/dark var pairs, class dark mode | No raw palette colors anywhere; dark mode is a token swap, not per-component overrides |
+| Color semantics | Sufficiency: calm positive (`success`); `CAUSE_UNKNOWN`: neutral blue-gray "unknown is a normal answer" (`info`); `INSUFFICIENT_EVIDENCE`: amber (`warning`); `TerminalFailure`: red (`error`); quiet tick: gray-blue "nothing configured moved"; **violet reserved exclusively for REPLAY framing** | Color never sole carrier (§10) |
+| Brand | Black/white inversion (dub model): the primary action is `bg-inverted`/`content-inverted` — one primary button style, no invented brand hue | Verdict, evidence and provenance stay the visual protagonists; chrome recedes |
 | Hash styling | Monospace, 8-char short form + copyable full hash | Verifiability without noise |
 | Brand assets | Official unmodified CoinGecko / GeckoTerminal marks only, at prescribed sizes | FR-24 |
+| Motion | One easing, `cubic-bezier(0.16, 1, 0.3, 1)` (ease-out-expo); transform/opacity only; micro-offsets (2px) for tooltips; `fade-in-blur` panel entrances; Radix-height accordion; full `prefers-reduced-motion` fallbacks | Calm, spring-like, never decorative; pinned in SPEC-FE §9.5 |
+| Detail patterns (dub, pattern-only under AGPL) | Sheet detail panels; Radix-height accordion for reasoning-step collapse; timestamp tooltips for step timings; progressive blur over long transcripts; cmdk command menu; multi-value-input + filter-select triage with URL-serialized state | Island register only (SPEC-FE §9.1) |
+| Status/data recipes (Tremor Raw, Apache-2.0, copy-in with headers) | Tracker run strip (inverted-chrome HoverCard tooltips), Badge status variants (`success/warning/error/neutral`), delta badges between steps, hand-rolled Tailwind micro-viz (no chart runtime) | The signature moment (§14) and the §5 matrix |
+| Confirmation pattern (Cal.com, MIT-tree, re-implemented) | Evidence Dialog `type="confirmation"` shape — header icon + subtitle, `preventCloseOnOutsideClick` while an evidence fetch/preview is in flight | Detail previews on the island register |
+
+**Binding anti-slop floor** (full normative list SPEC-FE §9.6): token-only colors/fonts, one primary button, capped container, no card-in-card, no purple-blue gradients, no tracked-caps labels, no invented metrics, designed loading/empty/error states everywhere, `:focus-visible` everywhere, WCAG AA both modes, Lucide icons only — never emoji icons.
 
 ## 5. Verdict taxonomy visualization (judge must read status at a glance)
 
@@ -147,3 +157,30 @@ The Telegram push is an outbound delivery of the published artifact's summary + 
 - **Trigger discipline.** A configured-move run pushes a summary of its published note; a terminal failure pushes the run's non-explanatory status text only (`STALE_DATA — no evidence-based note for this run` style, exact table wording per §12). Quiet ticks and replays push nothing. There is exactly one message per qualifying run.
 - **Structure.** Verdict/status token in monospace style, one template sentence, run ID + note-hash short form, permalink. No emojis, no exclamation fabrication, no urgency styling, no attribution text inside the push itself (attribution lives on the artifact page).
 - **Honesty carried over.** The push never claims a cause, never promises an explanation, and for `CAUSE_UNKNOWN` notes the summary keeps the explicit unknown line. The UI microcopy standards above apply to the push verbatim — the push is chrome to the artifact, not a paraphrase of it.
+
+## 14. Signature moment — the run timeline strip
+
+One 15-minute evidence run rendered as a **Tracker timeline** where every block is an inspected artifact, ticking from `config_hash` to accepted note: identity resolution → market/pool acquisition → candle finality → move classification → RPC verification at slot → evidence graph → sufficiency verdict → narration (accepted LLM or deterministic fallback) → publication → delivery. Per-step blocks (hand-rolled Tailwind DOM, Tremor Raw recipe, Apache-2.0 headers retained) in the §5 status palette — `success` inspected-and-passed, `warning` degraded-but-disclosed, `error` fail-closed, `neutral` skipped/not-applicable. Hover or focus any block: an **inverted-chrome tooltip** (`bg-inverted`/`content-inverted`, rounded, shadow) names the step, its duration, and its verdict token — temporal UI reads as *inspection provenance*, not as chart chrome. The strip is the first thing a judge sees on the runs index and repeats (static, zero-JS) atop each permalink, so the demo's "stage progression" scene (§11, 0:35–1:00) is literally this component filling in. Between steps, **delta badges** carry state changes (e.g., candle coverage `100% → 87%` as `warning`); never whole-row red.
+
+The strip's discipline rules: blocks never imply analytic depth the evidence lacks (no chart runtime, no derived math — SPEC-FE §1); a failed block terminates the strip at its failure, matching fail-closed semantics; the quiet tick renders a full-length strip of passing gray-blue blocks — **boredom styled with the same dignity as a finding** (§6).
+
+## 15. Designed states (first-class moments, not afterthoughts)
+
+- **REPLAY banner:** violet, persistent, `role="note"`, with original evidence timestamp, replay timestamp, and original run ID; violet accent border on the whole view so a grayscale screenshot still betrays replay (§7). Designed as a deliberate visual register — not a warning pasted onto a live page.
+- **`CAUSE_UNKNOWN` note:** the dedicated unknown line (§6) renders as a calm `info` chip + sentence — "unknown is a normal answer" — never an error icon, never apologetic styling.
+- **Non-explanatory failure notes:** the operational panel is a designed layout — failure token, human phrase, expected-vs-observed values where applicable — that *ends* the scroll: no note-shaped prose below it, no layout suggesting more reading reveals an explanation (§6).
+- **Quiet tick / missing-news sufficient runs:** same three-zone layout, same typography, `QUIET_BASELINE` facts and disclosure chips fully styled — integrity looks intentional.
+- **Empty/loading states (island register):** EmptyState dashed-card pattern for zero-run and filtered-to-nothing; Skeleton placeholders shaped like the real rows (no layout shift); every async affordance has a designed pending and error state.
+
+## 16. Design-language references and licensing
+
+Adopted from four verified reference analyses (extracted 2026-12-04, `.long-tail-review/design-reference-{dub,data,cal}.md`):
+
+| Source | License | What is adopted | Discipline |
+|---|---|---|---|
+| dubinc/dub | **AGPL-3.0-or-later** | Token *schema* (bg/border/content × muted/subtle/default/emphasis/inverted), status-hue structure, motion vocabulary (ease-out-expo, fade-in-blur, micro-offset slides), UX patterns (Sheet panels, Radix-height accordion, progressive blur, cmdk menu, URL-serialized filters, kbd-chip buttons) | **Patterns and token values only — zero copied source.** No TSX, no verbatim `themes.css`; our `@theme` block re-expresses the values in our own OKLCH naming |
+| Tremorlabs/tremor (Tremor Raw) | **Apache-2.0** | Tracker, Badge variants, delta-badge semantics, hand-rolled micro-viz recipes | Copy-in allowed with `// Tremor X [v1.0.0]` attribution headers retained |
+| shadcn/ui (`new-york-v4`) | **MIT** | Token architecture (`@theme inline`, OKLCH pairs, `chart-1..5` concept, class dark variant), component conventions (`cn()`, CVA, `data-slot`) | Copy-in per shadcn's own model |
+| Cal.com (current tree) | **MIT** | Dialog `type="confirmation"` pattern with `preventCloseOnOutsideClick`, semantic-tier vocabulary, WCAG-auto brand-text concept | Patterns re-implemented; no Cal branding, fonts, or product copy |
+
+The state matrix (§5), note presentation (§6), banner discipline (§7), attribution placement (§8), and microcopy standards (§12) are TraceWhy's own and take precedence over any borrowed pattern: **the honesty semantics are the product; the design system is the vehicle.**

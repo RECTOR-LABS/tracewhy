@@ -111,6 +111,23 @@
 
 ---
 
+## ADR-10 — UI stack and design-language adoption (shadcn/ui + Tailwind v4 + Radix), with the island boundary
+
+**Decision.** The UI ships on a pinned stack — **shadcn/ui** (`new-york-v4` registry, MIT, copy-in), **Tailwind CSS v4** (CSS-first `@theme inline`, semantic OKLCH CSS vars, class dark mode via `@custom-variant dark`), **Radix UI** primitives underneath, `cn()`/CVA conventions, Lucide icons, sonner toasts — with a design language adopted from verified reference analyses (dub, Tremor Raw, shadcn, Cal.com; provenance and licensing in SPEC-UIUX §16). The bar is world-class production polish on an evidence-document register, per the PRD's explicit rejection of minimal framing. The design system never touches evidence semantics: it styles verdicts, banners, and honesty states; it does not add data, metrics, or causal framing (the "one owner per component name" rule and SPEC-FE §1 artifact-only/no-derived-math rules bind all UI code).
+
+**Island-boundary rationale (against the zero-JS evidence invariant).** The serving contract (ADR-7; commit 2eec35c) pins zero-client-JS evidence permalinks with CSP `connect-src 'none'`. That invariant is preserved verbatim — but it is scoped precisely rather than stretched to the whole app:
+
+- **Evidence permalinks (`/runs/{id}`, replay, print) remain pure SSR HTML.** They are immutable evidence receipts identified by content hashes; hydration would be semantically wrong even if CSP permitted it (a hydrated page is no longer byte-identical markup of the receipt). They are styled with Tailwind classes compiled from the token layer — full design quality with zero scripts — and interactive affordances degrade to native markup (`<details>`, focus-reachable tooltips, print stylesheet).
+- **The runs index / workspace explorer uses React islands** (shadcn/ui: cmdk command menu, Sheet detail panels, Radix accordion, Tabs, filter-select/multi-value-input) hydrated exclusively from SSR-injected serialized props. `connect-src 'none'` still holds because no island fetches: hydration data is server data, full stop. The boundary is structural (CI scans client bundles for network APIs), not merely a header.
+- The split keeps the strongest property of the evidence invariant (immutability + minimal attack surface on the cited artifact) while giving the analyst-facing index real navigation ergonomics — the reading-heavy triage surface where interactivity earns its bytes.
+
+**Alternatives rejected.** (a) *Zero-JS everywhere*: a static index renders triage (filter, jump, preview) as page reloads or not at all — poor for the analyst flow, and CSP already forbids client fetches, so the only use of islands is exactly the safe one. (b) *Full-client SPA*: violates the evidence invariant and the CSP contract; rejected. (c) *Copying dub source* (AGPL) or Cal branding: licensing-disciplined adoption instead — token values and patterns only for AGPL sources; Tremor Raw Apache-2.0 files may be copied with headers retained; shadcn is MIT by design.
+
+**Status:** builder recommendation, ratification pending (included in the design-gate decision with the rest of the slice).
+**Consequences.** One token file is the single styling source of truth (`@theme inline`; no raw palette colors, no per-component dark overrides); binding anti-slop floor (SPEC-FE §9.6); motion conventions (SPEC-FE §9.5) with `prefers-reduced-motion` fallbacks; signature moment is the run-timeline Tracker strip (SPEC-UIUX §14); CSP/zero-JS tests extended to the island boundary (SPEC-FE §10); judge-path and artifact contracts untouched.
+
+---
+
 ## Open RECTOR decisions (each with recommended default)
 
 | # | Decision | Recommended default | Where it lands |
