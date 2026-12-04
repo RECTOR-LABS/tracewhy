@@ -136,7 +136,7 @@
 | 2 | Ratify JUP target, pool, 15-minute cadence, 60-second labeled demo profile, thresholds | Ratify as pre-registered; re-verify at G1–G6 before code | ADR-5 |
 | 3 | LLM provider/model/cost cap (G9) | Claude Haiku-class structured-output JSON mode, ≤$0.02/run cap, failover list for v1 | ADR-6 |
 | 4 | Replay window selection after Day-1 candidates | One `CONTEXT_SUFFICIENT` movement + one quiet tick + available stale/truncated/failed, from live runs only | SPEC-BE §5, G8 |
-| 5 | Publication surface + hosting for the demo link | **RESOLVED 2026-12-04: Vercel Pro (LABS-1)** hosts the evidence archive (primary link) served by Astro SSR from Turso + Vercel Cron invoking stateless serverless tick functions; repo-as-demo fallback | ADR-7 |
+| 5 | Publication surface + hosting for the demo link | **RESOLVED 2026-12-04: Vercel Pro (LABS-1)** hosts the evidence archive (primary link: https://tracewhy.rectorspace.com) served by Astro SSR from Turso + Vercel Cron invoking stateless serverless tick functions; repo-as-demo fallback; brand-asset set (SPEC-UIUX §17) is a demo-blocking deliverable | ADR-7 |
 | 6 | RPC providers (primary/fallback, read-only) | Two independent read-only providers; verify G5 method coverage and rates on both | SPEC-BE §14, G5 |
 | 7 | Raw licensed-data retention + public excerpt policy | Private raw bodies ≥ judging + 90 days; public = hashes/metadata/short excerpts/source links per G10 | SPEC-BE §15, §19 |
 | 8 | External channel timing (push) | In the slice, Telegram-only, post-publication (ADR-9); multi-target + additional channels at v1, with material-evidence thresholds ratified before any new channel goes live | ADR-9 |
