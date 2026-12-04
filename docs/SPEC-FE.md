@@ -121,7 +121,7 @@ The serving invariant is zero-client-JS **evidence permalinks**, not zero-client
 
 **Island rules (all binding):**
 
-1. **Hydration data is serialized server data only.** Islands receive their entire dataset as props injected by the SSR pass from `/runs/index.json` + per-run projection artifacts. No island performs `fetch`, `XHR`, `WebSocket`, or `EventSource` — `connect-src 'none'` is preserved *structurally*, not just by policy. A CI check asserts no `fetch(` reaches client bundles.
+1. **Hydration data is serialized server data only.** Islands receive their entire dataset as props injected by the SSR pass from served artifacts (`/runs/index.json`, `manifest.json`/`graph.json`/`note.json` projections, `delivery.json` — SPEC-BE §17; no other source exists). No island performs `fetch`, `XHR`, `WebSocket`, or `EventSource` — `connect-src 'none'` is preserved *structurally*, not just by policy. A CI check asserts no `fetch(` reaches client bundles.
 2. **The permalink register never imports island components.** A shared component used on both registers must render identically with `client:ignored` — the run view is generated from server templates that emit static markup only. Evidence receipts are immutable by hash; hydrating them would be a spec violation even if CSP allowed it.
 3. **Interactivity on the index is bounded to navigation and triage**: command menu (jump between runs/steps), Sheet detail panels (run previews without leaving the index), filter-select/multi-value-input status triage with URL-serialized state, Tabs for step/evidence-source views. Nothing on the index mutates state or re-derives evidence values — the artifact-only and no-derived-math rules (§1) apply to island code verbatim.
 4. **Scripts allowed:** first-party bundled JS only (`script-src 'self'`), no inline scripts, no third-party origins, no remote fonts fetched at runtime (fonts self-hosted, `font-display: swap`).
@@ -134,14 +134,14 @@ The serving invariant is zero-client-JS **evidence permalinks**, not zero-client
 | Component system | **shadcn/ui**, `new-york-v4` registry (Radix-flavor — the canonical one); copy-in source, MIT | Registry `new-york-v4` |
 | Primitives | **Radix UI** under every shadcn interactive component (Dialog, Sheet, Accordion, Tabs, Tooltip, HoverCard, Popover, Command/cmdk, VisuallyHidden) | Current Radix 1.x/2.x |
 | Styling | **Tailwind CSS v4**, CSS-first config: `@import "tailwindcss"` + one token file; `@theme inline` maps semantic CSS vars to utilities; class dark mode via `@custom-variant dark (&:is(.dark *))` | Tailwind 4.x |
-| Tokens | Semantic OKLCH CSS vars (`:root` / `.dark` pairs), exposed through `@theme inline`; `tw-animate-css` for Radix state animations | — |
+| Tokens | Semantic OKLCH CSS vars (`:root` / `.dark` pairs), exposed through `@theme inline`; `tw-animate-css` for Radix state animations. **Dark-mode delivery is per register:** the zero-script permalink/print register cannot toggle a class client-side — the server sets `.dark` from a `prefers-color-scheme` hint (server-read `Sec-CH-Prefers-Color-Scheme` where available) or renders a `prefers-color-scheme` media-query token block, so the receipt stays script-free; the island register may additionally expose a client-side class toggle | — |
 | Variants/merging | `cn()` = `twMerge(clsx(...))`; CVA for component variants | cva ^0.7 |
 | Icons | Lucide React — **never emoji icons** | lucide-react |
 | Toasts | sonner (bottom-center; `toast.promise` on any island mutation affordance) | sonner 2.x |
 | Templates | Typed from the SPEC-BE entity schemas — the FE type definitions mirror graph.json/note.json exactly | — |
 | Charts | None at runtime. Sparklines remain publisher-generated SVG assets (§1.3); the Tracker run strip is hand-rolled Tailwind DOM (Tremor Raw recipe, Apache-2.0, headers retained) | — |
 
-Design-language provenance and licensing: token *schema* and motion vocabulary are adopted as values/patterns from three verified reference analyses (detailed in `SPEC-UIUX.md` §14): **dub** (reading-heavy patterns — Sheet detail panels, Radix-height accordion, progressive blur, cmdk command menu, fade-in-blur transitions; **AGPL-3.0** — patterns and token *values* only, **zero copied source**: no TSX, no verbatim `themes.css`; our `@theme` block re-expresses the values in our own OKLCH naming), **Tremor Raw** (Tracker/Badge/delta-badge recipes; **Apache-2.0** — copy-in allowed with `// Tremor X [v1.0.0]` attribution headers retained), **shadcn/ui** (token architecture, `chart-1..5` palette concept, component conventions; **MIT**), and Cal.com (Dialog confirmation pattern, semantic-tier vocabulary, WCAG-auto brand-text concept; current tree MIT, patterns re-implemented, no Cal branding/fonts).
+Design-language provenance and licensing: token *schema* and motion vocabulary are adopted as values/patterns from three verified reference analyses (detailed in `SPEC-UIUX.md` §16): **dub** (reading-heavy patterns — Sheet detail panels, Radix-height accordion, progressive blur, cmdk command menu, fade-in-blur transitions; **AGPL-3.0** — patterns and token *values* only, **zero copied source**: no TSX, no verbatim `themes.css`; our `@theme` block re-expresses the values in our own OKLCH naming), **Tremor Raw** (Tracker/Badge/delta-badge recipes; **Apache-2.0** — copy-in allowed with `// Tremor X [v1.0.0]` attribution headers retained), **shadcn/ui** (token architecture, `chart-1..5` palette concept, component conventions; **MIT**), and Cal.com (Dialog confirmation pattern, semantic-tier vocabulary, WCAG-auto brand-text concept; current tree MIT, patterns re-implemented, no Cal branding/fonts).
 
 ### 9.3 Token layer (`@theme inline`)
 
@@ -173,8 +173,9 @@ One token file is the single styling source of truth; no component contains a ra
 - `Sheet` (Radix Dialog side panel): run/evidence detail previews without leaving the index — dub's reading-heavy detail-panel pattern; fade-in-blur panel transition, `prefers-reduced-motion` fallback to plain fade.
 - Radix Accordion with `--radix-accordion-content-height` animation for reasoning-step collapse inside Sheet panels.
 - `Tabs` for step detail vs evidence-source legend; filter-select + multi-value-input for status triage, filter state serialized to search params (shareable URLs).
-- Tracker-style run timeline strip as the index's signature row (SPEC-UIUX §14): per-step blocks with inverted-chrome HoverCard tooltips (step name + duration + verdict), `hoverEffect` on.
-- Delta badges for score/state changes between steps; EmptyState pattern for zero-run and filtered-to-nothing states; Skeleton placeholders shaped like the real rows.
+- Tracker-style run timeline strip as the index's signature row (SPEC-UIUX §14): **baseline strip = one block per published run-level state** (mode, lifecycle, sufficiency verdict, narration status, delivery status — all in served artifacts); per-stage blocks with durations render **only if** the §17 `stage_timeline` projection amendment lands (publisher-computed; never derived client-side). Inverted-chrome HoverCard tooltips (state name + published token), `hoverEffect` on.
+- Delta badges only where a published pair exists (delivery transitions, replay-vs-original timestamps) — there are no per-step scores in the evidence model, so no per-step score deltas (SPEC-UIUX §14).
+- EmptyState pattern for zero-run and filtered-to-nothing states; Skeleton placeholders shaped like the real rows.
 
 ### 9.5 Motion conventions
 
