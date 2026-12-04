@@ -69,6 +69,7 @@ The listing itself surfaces idea #2 — a ""Why did it move?" agent" — and lin
 - Accepted LLM-assisted notes via slot-constrained output, plus deterministic fallback and invalid-output tests.
 - Fresh scheduler proof and a separately labeled replay for any non-`CONTEXT_SUFFICIENT` outcome.
 - Reproducible negative tests: no CoinGecko → no evidence-based note; no LLM → still a deterministic note.
+- Post-publication push delivery: every configured-move run (or terminal failure) delivers a validated summary + permalink of its published artifact to a pre-registered Telegram chat — never blocking or mutating the run (SPEC-BE §22; ADR-9).
 
 ### Non-goals (hackathon slice)
 
@@ -101,33 +102,32 @@ The §3 personas carry a genuine, recurring, liability-bearing task (§2). The w
 
 ### Why the hackathon slice fails the "next week" test
 
-Three structural reasons, none fixable inside the 14-day scope without violating the judge path:
+Two structural reasons remain; a third historical objection — "nothing arrives" — was answered by the push re-tier (ADR-9): the slice's post-publication Telegram push delivers the artifact's summary + permalink to a pre-registered chat on every configured move or terminal failure, so the product no longer depends on anyone polling a page (hosted permalinks and multi-channel/multi-target reach remain v1 work).
 
-1. **Nothing arrives.** Artifacts publish to a local/static surface on a 15-minute cadence. Nobody polls a web page for events; events must be pushed (Telegram/Discord/email). Between rare 3%/8% 15-minute moves on a liquid token, the product emits quiet ticks; a pull-based consumer gets a page of "no configured move" entries and stops opening it. External notification is correctly deferred to v1 for judging — but it is fatal for usage.
-2. **One hard-coded target.** JUP on one Meteora DLMM pool serves maybe a few hundred people on earth (Jupiter DAO contributors, JUP-heavy treasuries, Solana blue-chip newsletter authors). Everyone else needs their own watchlist; pre-registration is the judge-path design, not a product.
-3. **Local artifact, no identity, no retention story.** Localhost file publication with no URL a colleague can open.
+1. **One hard-coded target.** JUP on one Meteora DLMM pool serves maybe a few hundred people on earth (Jupiter DAO contributors, JUP-heavy treasuries, Solana blue-chip newsletter authors). Everyone else needs their own watchlist; pre-registration is the judge-path design, not a product.
+2. **Local artifact, no identity, no retention story.** Localhost file publication with no URL a colleague can open.
 
 ### Why production v1 passes — for a niche
 
-With push delivery plus self-serve multi-target registration (both cheap extensions of mechanisms already designed — `TargetConfig`, the material-evidence notification dedupe, FR-02 identity gates repositioned to registration time), a Solana-focused analyst plausibly registers 3–10 targets and opens pushed notes weekly. The **weekly digest** (one email; every configured move that week; each claim a citation-permalink) is the most plausible repeated-use surface: it slots into an existing newsletter workflow rather than demanding a new habit. A real but modest business — niche B2B/prosumer, not consumer scale.
+With the slice's Telegram push already delivering notes to a pre-registered chat (ADR-9), production v1 adds self-serve multi-target registration, hosted permalinks, and multi-channel push (all cheap extensions of mechanisms already designed — `TargetConfig`, the material-evidence notification dedupe, FR-02 identity gates repositioned to registration time), so a Solana-focused analyst plausibly registers 3–10 targets and opens pushed notes weekly. The **weekly digest** (one email; every configured move that week; each claim a citation-permalink) is the most plausible repeated-use surface: it slots into an existing newsletter workflow rather than demanding a new habit. A real but modest business — niche B2B/prosumer, not consumer scale.
 
 ### Adoption barriers, ranked, with fixes
 
 | # | Barrier | Fix | Phase |
 |---|---|---|---|
-| 1 | No push delivery | External channels with the material-evidence dedupe (`SPEC-BE.md` §16); Telegram first | v1 |
+| 1 | No push delivery | **Answered in the slice (re-tier):** Telegram push post-publication, single pre-registered chat (SPEC-BE §22; ADR-9). Additional channels with the material-evidence dedupe (`SPEC-BE.md` §16) | slice (Telegram) · v1 (Discord/email) |
 | 2 | Single target | Self-serve registration reusing FR-02 as a registration-time verification flow | v1 |
 | 3 | Value density — ≤170-word fixed-library notes are high-integrity, low-texture | Tiered notes: flash (≤170 words, judged shape) + deep-dive (≤600 words, tables/sparklines), same validator | v1 |
 | 4 | Sparse catalyst coverage — `/news` + `/insights` miss X/Telegram-native Solana catalysts | Set expectations in-product ("sources: CoinGecko news/insights only"); licensed social/news aggregation later | v1 copy · growth data |
 | 5 | Honesty ceiling — some users want a confident narrative and bounce off `CAUSE_UNKNOWN` | **Do not fix.** It is the product. Target the liability-averse niche ("the note you can defend") | positioning |
 
-**What would make it STRONG:** push + multi-target + digest shipping together, plus genuinely shareable evidence permalinks (hash-verified pages a newsletter can cite). Absent those, MODERATE is the honest ceiling.
+**What would make it STRONG:** multi-target + hosted permalinks + the weekly digest shipping together on top of the slice's Telegram push (ADR-9), plus genuinely shareable evidence permalinks (hash-verified pages a newsletter can cite). Absent those, MODERATE is the honest ceiling.
 
 ## 7. Phased roadmap
 
 ### Phase 0 — hackathon slice (now → 2026-12-15)
 
-Exactly the SPEC as written; every row marked PROMOTE in the production-hardening classification table below stays out of this slice. Only zero-runtime-risk documentation items are added (README eligibility line, calendar discipline, build-tooling note, demo labeling, immediate access-form filing).
+Exactly the SPEC as written, plus the one re-tiered promotion: **post-publication Telegram push delivery** (SPEC-BE §22; ADR-9) — additive after the publication step, never part of the judge path. Every other row marked PROMOTE in the production-hardening classification table below stays out of this slice. Only zero-runtime-risk documentation items are added beyond that (README eligibility line, calendar discipline, build-tooling note, demo labeling, immediate access-form filing).
 
 **The mandatory judge path — the Phase-0 definition of done, preserved verbatim in intent:**
 
@@ -149,7 +149,7 @@ The replay is a separate demonstration of recorded evidence — never the fresh 
 Goal set, in priority order:
 
 1. **Hosted evidence archive:** per-run permalinks, hash-verification view, runs index — the static page becomes a public product surface.
-2. **Outbound push** (Telegram first, then Discord/email) governed by the already-designed material-evidence dedupe, with per-channel quiet hours. Judge-grade every-tick local artifacts unchanged underneath.
+2. **Multi-channel outbound push expansion** (Discord/email alongside the slice's Telegram delivery) governed by the already-designed material-evidence dedupe, with per-channel quiet hours. Judge-grade every-tick local artifacts unchanged underneath.
 3. **Self-serve multi-target registration** with registration-time identity proof (FR-02 repositioned); per-target thresholds/cadence under FR-01 config hashing.
 4. **Tiered notes** (flash + deep-dive) behind the same validator; expanded sentence library.
 5. **WS trade-stream supplement** (recorded, hash-chained) if gate G12 proves it out; REST evidence plane unchanged.
@@ -170,7 +170,7 @@ Goal set, in priority order:
 | One pre-registered hard-coded target (JUP coin/mint/pool) | HACKATHON-ONLY | v1 PROMOTE: multi-target registration; FR-02 becomes registration-time verification; judge demo keeps the single JUP target |
 | No trade execution, signing, funded swaps, Squads, multisig, signing Blinks | KEEP-OUT (permanent) | Track FAQ sanctions research agents; execution is LPVerdict's lane; FalseFill's custody risk stays parked; neutrality is the moat. Never promote |
 | No screener/portfolio/wallet/dashboard | KEEP-OUT (permanent) | Saturated landscape; dilutes the evidence-boundary identity |
-| Local/static publication only; no external notification | HACKATHON-ONLY | v1 PROMOTE: hosted archive + outbound push under the material-evidence dedupe; judge artifact unchanged |
+| Local/static publication only; no external notification | RE-TIERED (slice) | Slice now includes Telegram-only post-publication push (SPEC-BE §22; ADR-9). v1 PROMOTE: hosted archive + multi-channel push under the material-evidence dedupe; judge artifact unchanged |
 | Fixed 15-minute cadence, single trigger type | HACKATHON-ONLY | v1 PROMOTE: per-target cadence/thresholds in `TargetConfig` + `on_demand` trigger; classifier untouched; `DEMO SCHEDULE` never ships to production config |
 | Plain REST polling only | HACKATHON-ONLY (slice) | REST stays the evidence plane (hashable raw bytes); v1 PROMOTE a bounded, recorded, hash-chained WS trade supplement per G12; load-bearing candles stay REST |
 | Sentence library sized for one token | HACKATHON-ONLY | v1 PROMOTE: expanded library + constrained multi-section notes; the selection-only mechanism is KEEP-OUT-of-change |
@@ -189,7 +189,7 @@ Goal set, in priority order:
 | Replay from live-run bundles | PROMOTE (already core) | In production this is the audit log / evidence archive; retention is a feature; REPLAY banner discipline forever |
 | 60s `DEMO SCHEDULE` profile | HACKATHON-ONLY | Production uses real cadence + `on_demand`; the demo profile never ships to production config |
 
-**Explicitly still an MVP (phase-0 honest list):** hard-coded single target and pool family; localhost/static-only publication with no push; fixed global cadence and thresholds; sentence library tuned to JUP fixtures; REST-only acquisition; single LLM provider with no failover; no users/auth/tenancy/billing; no retention policy beyond the local run bundle; no self-monitoring of the monitor; no hosted permalink a third party can open and hash-verify.
+**Explicitly still an MVP (phase-0 honest list):** hard-coded single target and pool family; localhost/static-only publication with Telegram-only push to one pre-registered chat; fixed global cadence and thresholds; sentence library tuned to JUP fixtures; REST-only acquisition; single LLM provider with no failover; no users/auth/tenancy/billing; no retention policy beyond the local run bundle; no self-monitoring of the monitor; no hosted permalink a third party can open and hash-verify.
 
 ### Phase 2 — growth
 
@@ -205,14 +205,14 @@ Goal set, in priority order:
 | Metric | Definition | Phase-0 stance |
 |---|---|---|
 | Activation | Targets registered (self-serve, post-v1) | n/a in slice; instrument from v1 day one |
-| Notification→note-open latency | Push delivery timestamp → first note open | v1 |
+| Notification→note-open latency | Push delivery timestamp → first note open | slice (Telegram push live); instrumented from first build |
 | Weekly note-open rate | Distinct opens per registered target per week | v1 |
 | Digest export count | Newsletter-export/print-PDF events per week | v1 |
 | Permalink share rate | External referrers on per-run permalinks | v1 (archive) |
 
 ### Operational metrics (reliability measurements — never a fabricated aggregate quality score)
 
-`runs_total`, `runs_succeeded`, `runs_failed`, `notes_published`, `quiet_tick_count`, `stale_data_count`, `identity_mismatch_count`, `rpc_unverified_count`, `dependency_unavailable_count`, `unknown_cause_rate`, `llm_fallback_rate`, `accepted_llm_note_count`, `duplicate_publication_count`, `restart_recovery_count`, `fresh_data_ratio`, `provider_lag_p50/p95`, `trade_coverage_limited_count`, `liquidity_prior_unavailable_count`, `coin_gecko_calls_per_run`, `run_duration_seconds`, `note_word_count`.
+`runs_total`, `runs_succeeded`, `runs_failed`, `notes_published`, `quiet_tick_count`, `stale_data_count`, `identity_mismatch_count`, `rpc_unverified_count`, `dependency_unavailable_count`, `unknown_cause_rate`, `llm_fallback_rate`, `accepted_llm_note_count`, `duplicate_publication_count`, `restart_recovery_count`, `fresh_data_ratio`, `provider_lag_p50/p95`, `trade_coverage_limited_count`, `liquidity_prior_unavailable_count`, `coin_gecko_calls_per_run`, `run_duration_seconds`, `note_word_count`, `delivery_sent_count`, `delivery_failed_count`, `delivery_retry_count`, `delivery_latency_seconds`.
 
 ### Evaluation thresholds (contractual — see SPEC-BE §Test strategy)
 
@@ -244,7 +244,7 @@ Recommendation: **host the artifact archive; the repo stays the canonical fallba
 | # | Risk | Mitigation |
 |---|---|---|
 | R1 | REST-only under-uses the advertised Analyst WebSocket; latency left on table | ADR-2 justifies REST as the evidence plane (hashable bytes, deterministic replay); new Day-1 gate G12 probes whether Analyst WS streams trades for this pool; v1 bounded WS supplement path exists |
-| R2 | Read-only agency reads as "just a cron job" under the track lens | Make autonomy visible: unattended scheduled runs with stage progression, restart recovery; v1 push delivery. Never add signing (ADR-3) |
+| R2 | Read-only agency reads as "just a cron job" under the track lens | Make autonomy visible: unattended scheduled runs with stage progression, restart recovery; in-slice Telegram push delivery (ADR-9) delivers the artifact to a person. Never add signing (ADR-3) |
 | R3 | Track-fit adjacency (output is a readable note → Analytics-adjacent) | §1 track fit statement everywhere; the agent is the product, the note is output; ClaimFlow is the separate Analytics entry |
 | R4 | Official-idea gravity well: page idea #2 + Builder Kit recipe + 76 submissions | README "How this differs" paragraph; negative-dependency test and false-causal-assertion-rate = 0 kept prominent in video scenes 2:30–3:00 |
 | R5 | Access-form deadline (12 Dec) starves G1/G6/G7/G11 | File the form immediately, before design approval if needed |

@@ -17,8 +17,8 @@
 
 | Surface | Route | Consumes | Contents |
 |---|---|---|---|
-| Runs index | `/` or `/runs/` | `/runs/index.json` | Last N runs as a table: run ID, `scheduled_at`, mode badge (`LIVE`/`REPLAY`), lifecycle, sufficiency verdict, narration status, config hash, `TerminalFailure` failure badge when present, note/graph hash short forms linking to the run |
-| Run evidence permalink | `/runs/{run_id}/` | manifest.json, graph.json, note.json | The full evidence receipt: verdict strip, evidence body, provenance footer (§4) |
+| Runs index | `/` or `/runs/` | `/runs/index.json` | Last N runs as a table: run ID, `scheduled_at`, mode badge (`LIVE`/`REPLAY`), lifecycle, sufficiency verdict, narration status, delivery status (§4.10), config hash, `TerminalFailure` failure badge when present, note/graph hash short forms linking to the run |
+| Run evidence permalink | `/runs/{run_id}/` | manifest.json, graph.json, note.json, delivery.json | The full evidence receipt: verdict strip, evidence body, provenance footer, delivery status row (§4.10). `delivery.json` is mutable channel state — excluded from `run_hash` and the manifest hash chain (SPEC-BE §17, §22) — so it never breaks publication hash immutability |
 | Replay view | `/runs/{replay_run_id}/` — a replay is its own published run bundle (artifacts carry `mode=REPLAY`, `replay_of_run_id` → original); no query-string routing | Same artifacts, `mode=REPLAY` | Identical structure plus the unmissable replay banner and replay timestamps (original evidence time vs replay time vs original run ID) |
 | Target status board (v1) | `/targets/` | runs index projection | Per-target latest verdict, cadence, config hash — behind the same artifact-only rule |
 
@@ -63,6 +63,9 @@ Quoted news/insight titles render in a visibly distinct block labeled **"SOURCE 
 
 ### 4.9 Provenance footer
 Raw/canonical/graph/note hashes, sentence-plan hash, model + prompt versions (or `FALLBACK`), validation report link, config hash, publication timestamp + hash chain (`previous_publication_hash`, `supersedes`), attribution. This is the citation target for external permalinks.
+
+### 4.10 Delivery status row
+Runs carried push delivery in the slice (SPEC-BE §22). The row renders strictly from artifacts: `delivery_status` from `/runs/index.json` in the index table, and from the run's own `delivery.json` on the run detail view. `delivery.json` is mutable channel state — excluded from `run_hash` and the manifest hash chain — so rendering it never breaks publication hash immutability. Values render as `SENT` / `PENDING` / `FAILED` with a short human label (`TELEGRAM — sent`, `TELEGRAM — retrying`, `TELEGRAM — failed`); `NOT_SENT` renders as "no push trigger (quiet tick / replay)" when the run had no delivery trigger. The row is provenance-side information, never prose: it never paraphrases the note and carries no causal language. A `FAILED` delivery is displayed as an operational fact about the channel; it does not change the run's verdict, lifecycle, or note.
 
 ## 5. Status-appropriate rendering matrix
 
@@ -117,6 +120,7 @@ Analysts paste notes into newsletters — the note must export cleanly with cita
 - **Artifact-driven snapshots:** render every fixture run bundle from the SPEC-BE §20 matrix (fresh, quiet, missing-news, every failure status, replay, demo profile) and assert the status-appropriate matrix of §5 — especially: failure states render **no** explanatory note; quiet ticks render **zero** hypothesis cards; replay views always render the banner.
 - **Hash fidelity:** for every rendered number, `data-fact-id` resolves in the graph and the rendered string equals the graph's decimal string, byte-for-byte (catches accidental client formatting).
 - **Banner invariants:** `mode=REPLAY` ⇒ banner present with original + replay timestamps; demo profile ⇒ badge present; production run ⇒ neither. Assert absence as well as presence.
+- **Delivery row invariants:** quiet-tick and replay fixtures render `NOT_SENT` and never `SENT`; a `FAILED` delivery never changes the rendered verdict, lifecycle, or note body; the row contains no causal language (same forbidden-template scan as note text); regenerating `delivery.json` after delivery transitions never invalidates the manifest hash chain.
 - **Attribution injection:** attribution strings originate from the manifest; tampering the manifest attribution changes the render (proves single source of truth); FE templates contain no attribution literals.
 - **CSP enforcement:** build output contains no inline scripts/handlers; automated check that `connect-src` targets are unreachable (no client fetches compiled in).
 - **Accessibility:** automated axe run per fixture view (zero serious/critical); manual keyboard pass; contrast assertions on the status color matrix; banner/screen-reader text assertions.

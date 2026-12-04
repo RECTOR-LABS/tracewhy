@@ -1,6 +1,6 @@
 # TraceWhy
 
-**A scheduled, fail-closed Solana evidence agent.** TraceWhy answers one narrow question about one pre-registered Solana token — *"What changed, what else happened at the time, and what can we actually say about it?"* — without inventing causation. Every tick it acquires bounded CoinGecko market evidence, independently verifies the token and pool on Solana via read-only RPC, builds a deterministic evidence graph, and publishes one evidence-linked note that visibly separates observed facts, contemporaneous events, and unproven candidate explanations.
+**A scheduled, fail-closed Solana evidence agent.** TraceWhy answers one narrow question about one pre-registered Solana token — *"What changed, what else happened at the time, and what can we actually say about it?"* — without inventing causation. Every tick it acquires bounded CoinGecko market evidence, independently verifies the token and pool on Solana via read-only RPC, builds a deterministic evidence graph, and publishes one evidence-linked note that visibly separates observed facts, contemporaneous events, and unproven candidate explanations — then, strictly after publication, delivers a short validated summary + permalink of the artifact to a pre-registered Telegram chat (Telegram-only in the hackathon slice; `docs/SPEC-BE.md` §22).
 
 > **Status: docs-only baseline.** This repository currently contains the product documentation set only. There is no product code, no dependencies, and no runnable artifact yet. Implementation begins only after RECTOR approves the design and the Day-1 verification gates (see `docs/SPEC-BE.md`, §Gates). Everything below describes the committed design and the submission contract the implementation must satisfy.
 
@@ -50,6 +50,8 @@ Every run commits to nine behaviors:
 7. Rejects model output that changes numbers, sources, verdicts, or causal certainty.
 8. Says **"insufficient evidence / unknown"** whenever evidence does not support a defensible statement.
 9. Creates a run, graph, and status-appropriate note on **every** tick — no threshold or cooldown suppresses the artifact.
+
+After publication (and never as part of it), the agent also **delivers its own output**: a configured-move run or a terminal failure sends one validated summary + permalink of the published artifact to a pre-registered Telegram chat. The push text passes the same deterministic causal-language validation and ≤170-word rule as the note; quiet ticks and replays send nothing; delivery runs entirely outside the run/lease state machine and never produces a second publication (`docs/SPEC-BE.md` §22, `docs/DESIGN-ADR.md` ADR-9).
 
 ### How this differs from the sample idea
 
@@ -172,7 +174,7 @@ tracewhy verify --run-id <run_id>            # → re-derives raw/canonical/grap
 
 ## Security posture
 
-- Secrets live only in backend environment/secret storage. `.env.example` carries names only. CI runs secret scanning and fails on key patterns; RPC URLs (which can embed credentials) are redacted like keys.
+- Secrets live only in backend environment/secret storage. `.env.example` carries names only — including the Telegram push delivery names (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, SPEC-BE §22). CI runs secret scanning and fails on key patterns; RPC URLs (which can embed credentials) are redacted like keys, and delivery logs are sanitized so tokens never appear in them.
 - Provider hosts are fixed allowlists; news URLs are displayed as text and never fetched, eliminating arbitrary SSRF and most of the prompt-injection surface. News/insight text is bounded, sanitized, and treated as untrusted source evidence — never as instructions.
 - The narration LLM has no tools, no network access, and no write path. Deterministic validation, not model cooperation, is the security boundary.
 - Dependencies are pinned and lockfile-verified; the Meteora decoder is read-only with a version-matched IDL.

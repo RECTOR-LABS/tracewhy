@@ -33,7 +33,7 @@
 
 ## ADR-3 — Read-only agency boundary (and the FalseFill parking lineage)
 
-**Decision.** TraceWhy never trades, signs, holds keys, moves funds, or takes policy action. No trade execution, signing, funded swaps, Squads, multisig, signing Blinks, or policy action — in MVP, v1, or any later phase. Autonomy is made *visible* instead: unattended scheduled runs with stage progression, restart recovery, and (v1) outbound push delivery, so the artifact arrives somewhere a person actually is.
+**Decision.** TraceWhy never trades, signs, holds keys, moves funds, or takes policy action. No trade execution, signing, funded swaps, Squads, multisig, signing Blinks, or policy action — in MVP, v1, or any later phase. Autonomy is made *visible* instead: unattended scheduled runs with stage progression, restart recovery, and outbound push delivery (Telegram-only in the hackathon slice — see ADR-9; multi-channel from v1), so the artifact arrives somewhere a person actually is.
 
 **Parking lineage (carried in substance verbatim).** FalseFill — the predecessor concept in this portfolio, now **parked** — was rejected for MVP after buildability review because its risk surface was unbuildable in scope: funded swaps, Squads multisig custody, signed intents, market-breach exposure, and provider-indexing liabilities. TraceWhy inherits **none** of that surface by construction, and this ADR exists to keep it that way: an agent that also trades cannot be a neutral evidence source, and neutrality is the moat. The two promotions that would re-import FalseFill risk are therefore refused permanently:
 - **Execution/signing** — destroys the neutrality moat and imports the parked FalseFill risk surface (custody, key management, market conduct).
@@ -77,11 +77,11 @@
 **Status:** recommendation recorded; final choice open pending G9 evidence + RECTOR ratification.
 **Consequences.** Model outage degrades one run to `FALLBACK` without touching evidence semantics; cost is bounded per run regardless of cadence; accepted-LLM-note requirement stays independent of fallback availability (FR-26).
 
-## ADR-7 — Publication surface evolution: local/static → hosted archive + push, under the material-evidence dedupe
+## ADR-7 — Publication surface evolution: local/static + Telegram push in the slice → hosted archive + multi-channel, under the material-evidence dedupe
 
-**Decision.** The slice publishes locally/statically: atomic per-run bundles (graph, note, manifest, validation report) under the run ID, served as static HTML, every tick, no cooldown. v1 promotes the surface: **hosted evidence archive** (per-run permalinks, hash-verification view, runs index) as the primary demo link, plus **outbound push** (Telegram first, then Discord/email). Any push channel is outbound scheduler HTTP; CoinGecko webhooks are not part of hackathon access and are not used.
+**Decision.** The slice publishes locally/statically: atomic per-run bundles (graph, note, manifest, validation report) under the run ID, served as static HTML, every tick, no cooldown — **plus post-publication Telegram push delivery (SPEC-BE §22, re-tiered into the hackathon scope per ADR-9)**: one pre-registered chat, fired strictly after publication on configured-move or terminal-failure runs. The judge artifact is untouched: push is additive, never part of the judge path. v1 promotes the remaining surface: **hosted evidence archive** (per-run permalinks, hash-verification view, runs index) as the primary demo link, plus **multi-target registration and multi-channel push** (Discord/email). Any push channel is outbound scheduler HTTP; CoinGecko webhooks are not part of hackathon access and are not used.
 
-**Notification governance.** External notifications are governed by the material-evidence dedupe (SPEC-BE §16): a notification may be suppressed only when neither a new `event_id` appears nor a configured material derived-pool-metric change occurs vs the prior accepted run (e.g., buy/sell USD ratio shift ≥ 0.20, anomalous sampled count change ≥ 5). Routine drift is never material. The judge artifact is untouched: every-tick local publication has no dedupe and no cooldown, in every phase.
+**Notification governance.** The slice's single-target Telegram push does **not** apply the dedupe (every qualifying publication — configured move or terminal failure — delivers; SPEC-BE §16, §22). From v1, external notifications across registered targets and additional channels are governed by the material-evidence dedupe (SPEC-BE §16): a notification may be suppressed only when neither a new `event_id` appears nor a configured material derived-pool-metric change occurs vs the prior accepted run (e.g., buy/sell USD ratio shift ≥ 0.20, anomalous sampled count change ≥ 5). Routine drift is never material. The judge artifact is untouched: every-tick local publication has no dedupe and no cooldown, in every phase.
 
 **Alternative rejected.** Making the hosted/push surface the judged artifact — it would widen the note taxonomy and add a step to the judge path (forbidden by the preservation rule) and couple judging to hosting reachability.
 
@@ -98,6 +98,17 @@
 
 **Status:** builder recommendation; entering one track is a page constraint rather than an open decision — what RECTOR ratifies is the framing enforcement (README, video, and PRD all present the agent as the product and the note as its output).
 
+## ADR-9 — Push delivery in the hackathon slice
+
+**Decision.** Push delivery is re-tiered from production v1 into the hackathon scope: after atomic publication of a run with a configured move (non-empty `MoveInterval`) or a terminal failure, the system sends one short summary + permalink of the published artifact to a single pre-registered Telegram chat (SPEC-BE §22). **Telegram is the chosen channel** — the simplest reliable delivery channel (bot API, one pre-registered chat, two secret values), with no posting-API risk: unlike X/other social posting, a Telegram bot cannot post publicly to an audience, so a misfire cannot become a public causal assertion. **X posting is deferred to production** (and reviewed separately): it carries API-key and posting-cadence risk — a public post of a `CAUSE_UNKNOWN` note invites exactly the causal misreading the product exists to refuse. Multi-target registration and additional channels (Discord/email) stay production v1 (ADR-5, ADR-7); the single pre-registered JUP target is unchanged.
+
+**Hard constraints.** Delivery lives entirely outside the run/lease state machine: a post-publication worker writing only `Delivery` rows; it never blocks, retries into, or mutates run/lease/publication state, and the run-level `RetryDisposition` enum is unchanged (delivery retry state lives in the `Delivery` entity). Bounded retry with exponential backoff (default 3 attempts); a delivery failure never produces a second publication or a second message. Push text passes the same deterministic causal-language validation (8 forbidden templates, §12.6) and ≤170-word rule as notes (SPEC-UIUX §13). Quiet ticks and replays send nothing. Delivery status is projected into `/runs/index.json` so the FE renders a sent/failed/pending row from artifacts alone.
+
+**Judge-path preservation.** The judge path (config hash → `DEMO SCHEDULE` → fresh tick → graph → verdict → status-appropriate note → replay → hashes + accepted LLM note + removal test) is verbatim-intact: push fires strictly after the publication step the path already demonstrates and adds no step to it.
+
+**Status:** builder recommendation, ratification pending (included in the same RECTOR design-gate decision as the rest of the slice).
+**Consequences.** The "nothing arrives" usage objection (PRD §6) is answered inside the slice; a Telegram outage degrades only the `Delivery` row; two more secret values (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) join `.env.example` as names only; multi-channel/multi-target notification governance (material-evidence dedupe) becomes a v1 concern rather than a slice one.
+
 ---
 
 ## Open RECTOR decisions (each with recommended default)
@@ -111,6 +122,6 @@
 | 5 | Publication surface + hosting for the demo link | Host the static evidence archive by Day 12 (primary link); repo-as-demo fallback | ADR-7 |
 | 6 | RPC providers (primary/fallback, read-only) | Two independent read-only providers; verify G5 method coverage and rates on both | SPEC-BE §14, G5 |
 | 7 | Raw licensed-data retention + public excerpt policy | Private raw bodies ≥ judging + 90 days; public = hashes/metadata/short excerpts/source links per G10 | SPEC-BE §15, §19 |
-| 8 | External channel timing (push) | v1 only, after archive; material-evidence thresholds ratified before first external send | ADR-7 |
+| 8 | External channel timing (push) | In the slice, Telegram-only, post-publication (ADR-9); multi-target + additional channels at v1, with material-evidence thresholds ratified before any new channel goes live | ADR-9 |
 | 9 | WS supplement adoption (G12) | Decide on measured evidence; default reject absent clear latency benefit | ADR-2 |
 | 10 | Portfolio capacity across the four-project slate (ClaimFlow/StockSense/TraceWhy/LPVerdict) | Portfolio option, not commitment; confirm solo/team capacity before choosing how many to build | Index §3.A |

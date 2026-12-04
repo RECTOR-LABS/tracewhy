@@ -34,7 +34,7 @@ Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are nev
 
 ### 3.1 Analyst flow (P1/P2/P3 from PRD §3)
 
-1. **Receive** — post-v1, a push (Telegram first) links the permalink for a new configured move. In the slice: analyst opens the index or a bookmarked permalink.
+1. **Receive** — in the slice, a Telegram push (SPEC-BE §22) links the permalink for a new configured move or a terminal failure, moments after publication; quiet ticks push nothing. Multi-channel push (Discord/email) and multi-target registration arrive at v1; the analyst may still open the index or a bookmarked permalink.
 2. **Read the verdict strip** — 5 seconds: sufficient or not, cause unknown or configured move, when, which config.
 3. **Scan the evidence body** — facts first (numbers with citation chips), then the events timeline (with time-relation badges), then hypothesis cards (each UNPROVEN, with alternatives).
 4. **Check honesty markers** — missing-data chips, SOURCE TEXT blocks, `CAUSE_UNKNOWN`. If a claim isn't here, the note doesn't make it.
@@ -107,7 +107,7 @@ Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are nev
 | Screen | Zone contents | Key components (SPEC-FE §4) |
 |---|---|---|
 | Runs index | Verdict-per-run table | Mode badges, lifecycle, verdict chips, narration status, hash short links, config hash column |
-| Run permalink | Three zones + banners | Verdict strip · fact table with `data-fact-id` citation chips · events timeline with `TIME_RELATION` badges · hypothesis cards (supporting/contradictory/alternative links, UNPROVEN) · missing-data chips · operational panel (failure states) · SOURCE TEXT blocks · attribution strip · provenance footer |
+| Run permalink | Three zones + banners | Verdict strip · fact table with `data-fact-id` citation chips · events timeline with `TIME_RELATION` badges · hypothesis cards (supporting/contradictory/alternative links, UNPROVEN) · missing-data chips · operational panel (failure states) · SOURCE TEXT blocks · attribution strip · delivery status row (SPEC-FE §4.10) · provenance footer |
 | Replay view | Run permalink + replay apparatus | Banner, accent treatment, original-vs-replay timestamps, original run ID |
 | Print view | Note zone only + footer | Footnoted citations, hash anchors, banner text lines |
 | Target status board (v1) | Per-target latest state | Latest verdict, cadence, config hash, last successful publication |
@@ -126,7 +126,7 @@ Full normative checklist in `SPEC-FE.md` §6. Design-level commitments: contrast
 | 1:00–1:30 | Acquire, classify move, verify | Endpoint log + lag checks, candle finality/coverage, extended move interval **or** quiet tick with no move hypotheses, trade coverage if applicable, raw hashes, RPC slot + decoded accounts |
 | 1:30–1:50 | Evidence graph and sufficiency | Facts vs events vs candidates; at least one alternative; one explicit unknown |
 | 1:50–2:10 | Slot-constrained note + validation | Hypothesis/sentence IDs, deterministic sentences, <170-word note, citations, model/fallback mode, zero numeric/causal violations |
-| 2:10–2:30 | Status handling + replay | Restart does not duplicate; any non-`CONTEXT_SUFFICIENT` fresh outcome shown with operational state and **no** explanatory note; labeled replay reproduces the graph hash and says "not live" |
+| 2:10–2:30 | Status handling + replay + push arrival | Restart does not duplicate; any non-`CONTEXT_SUFFICIENT` fresh outcome shown with operational state and **no** explanatory note; labeled replay reproduces the graph hash and says "not live"; a phone on camera receives the Telegram push moments after publication — summary + permalink only (SPEC-BE §22 copy rules), a terminal-failure push shown showing its non-explanatory status text |
 | 2:30–2:45 | Negative proof | CoinGecko removal → no evidence-based explanatory note; per-run LLM removal → deterministic fallback note still publishes |
 | 2:45–3:00 | AI-agent proof + close | ≥1 accepted LLM-assisted note + invalid-output rejection evidence, attribution, repo/run manifest |
 
@@ -138,3 +138,12 @@ Full normative checklist in `SPEC-FE.md` §6. Design-level commitments: contrast
 - Empty/unknown states use the exact allowed-language table (SPEC-BE §12.6): "No contemporaneous source was found in the acquired feeds" — never "Nothing happened"; "No configured move was found in closed 15-minute candles" — never "Nothing moved."
 - Status labels pair enum tokens with human phrases everywhere (`RPC_UNVERIFIED — independent onchain verification unavailable`).
 - The word "why" appears only in the product name/question, never in a causal-answer declaration.
+
+## 13. Push notification copy rules (SPEC-BE §22)
+
+The Telegram push is an outbound delivery of the published artifact's summary + permalink — it is never a second prose surface and never widens the note taxonomy.
+
+- **Same validator, no exceptions.** Push text is generated from the same versioned deterministic sentence templates and passes the same deterministic validation as a published note: the §12.6 causal-language rules (all 8 forbidden causal templates rejected) and the ≤170-word rule. No template exists for causal, manipulative, or advice-shaped wording ("whales", "dump", "pump", "crash") — none can be emitted.
+- **Trigger discipline.** A configured-move run pushes a summary of its published note; a terminal failure pushes the run's non-explanatory status text only (`STALE_DATA — no evidence-based note for this run` style, exact table wording per §12). Quiet ticks and replays push nothing. There is exactly one message per qualifying run.
+- **Structure.** Verdict/status token in monospace style, one template sentence, run ID + note-hash short form, permalink. No emojis, no exclamation fabrication, no urgency styling, no attribution text inside the push itself (attribution lives on the artifact page).
+- **Honesty carried over.** The push never claims a cause, never promises an explanation, and for `CAUSE_UNKNOWN` notes the summary keeps the explicit unknown line. The UI microcopy standards above apply to the push verbatim — the push is chrome to the artifact, not a paraphrase of it.
