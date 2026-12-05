@@ -93,6 +93,55 @@ describe('runs', () => {
       db.close();
     }
   });
+
+  it('defaults profile to production and pins it to the demo/production domain', async () => {
+    const db = await openMigratedDb('profile.db');
+    try {
+      await insertRun(db, 'run-default', 'tracewhy:v1:jup:default');
+      const defaulted = await db.execute(
+        "SELECT profile FROM runs WHERE run_id = 'run-default'",
+      );
+      expect(String(defaulted.rows[0]!.profile)).toBe('production');
+
+      const withProfile = `
+        INSERT INTO runs (
+          run_id, schedule_tick, scheduled_at, trigger_type, idempotency_key,
+          target_config_hash, mode, stage, lifecycle, profile, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'LIVE', 'TRIGGERED', 'RUNNING', ?, ?, ?)
+      `;
+      await db.execute(withProfile, [
+        'run-demo',
+        'tracewhy:v1:jup:demo',
+        '2026-12-05T00:00:00.000Z',
+        'MANUAL',
+        'tracewhy:v1:jup:demo',
+        'config-hash',
+        'demo',
+        '2026-12-05T00:00:00.000Z',
+        '2026-12-05T00:00:00.000Z',
+      ]);
+      const demoRow = await db.execute(
+        "SELECT profile FROM runs WHERE run_id = 'run-demo'",
+      );
+      expect(String(demoRow.rows[0]!.profile)).toBe('demo');
+
+      await expect(
+        db.execute(withProfile, [
+          'run-bad',
+          'tracewhy:v1:jup:bad',
+          '2026-12-05T00:00:00.000Z',
+          'SCHEDULED',
+          'tracewhy:v1:jup:bad',
+          'config-hash',
+          'staging',
+          '2026-12-05T00:00:00.000Z',
+          '2026-12-05T00:00:00.000Z',
+        ]),
+      ).rejects.toThrow(/CHECK/i);
+    } finally {
+      db.close();
+    }
+  });
 });
 
 describe('publications', () => {

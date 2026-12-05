@@ -14,6 +14,10 @@ CREATE TABLE runs (
   idempotency_key      TEXT NOT NULL UNIQUE,
   target_config_hash   TEXT NOT NULL,
   mode                 TEXT NOT NULL CHECK (mode IN ('LIVE', 'REPLAY')),
+  -- §2 demo/production profile (Task 22): production default; 'demo' only on
+  -- the manual-trigger demo surface.
+  profile              TEXT NOT NULL DEFAULT 'production'
+                       CHECK (profile IN ('production', 'demo')),
   replay_of_run_id     TEXT REFERENCES runs (run_id),
   stage                TEXT NOT NULL CHECK (
     stage IN (
