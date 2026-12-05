@@ -24,11 +24,11 @@
 
 **Justification for REST as the evidence plane.** Determinism requires hashable raw response bytes and documented freshness fields: FR-05 (graph hash equality over identical bytes) and FR-21 (replay hash equality) are defined over REST response bodies. A stream cannot supply the closed-candle contract the classifier depends on — explicit empty rows, `include_empty_intervals=true`, close-time finality (120 s buffer, 1,020 s last-close rule) are REST endpoint contracts. Load-bearing candle OHLCV therefore never comes from WS.
 
-**G12 outcome slot (to be filled at Day 1).** Gate G12 probes whether the Analyst key's WebSocket streams trades for the pre-registered pool and records latency p50/p95 vs REST. Outcome: ☐ adopt / ☐ reject the bounded WS supplement — recorded here and in SPEC-BE §3 when measured.
+**G12 outcome (measured 2026-12-05; `evidence/day-1/g12-ws-probe.json`).** The docs-advertised Analyst endpoint (`wss://stream.coingecko.com/v1`; key via query param or header) was confirmed at run time and connected, subscribed, and acked for the pre-registered pool. Two 5-minute windows: 2 trade frames in one — delivery lag vs each frame's `last_updated_at` p50 24.2 s / p95 36.4 s, min 10.5 s — and 0 frames in the other (REST returned 119 trade rows across the same window's 20 rolling polls), versus REST trades-poll round trip p50 362–364 ms / p95 584–772 ms. WS never approached the adopt threshold (frames-confirmed ratio 66.8× slower, not 2× faster); provider indexing lag dominates either channel (REST freshness lag p50 126–215 s), so the supplement would add a sparser second path, not speed. Outcome: ☑ **reject** the bounded WS supplement — ratified default stands (no clear measured latency benefit). Evidence plane remains REST regardless.
 
 **v1 path.** If G12 adopts: a bounded, recorded, hash-chained WS trade-stream supplement for live-status latency and sponsor optics; WS frames enter the same raw-hash store so replay semantics survive; the REST evidence plane is unchanged.
 
-**Status:** builder recommendation, ratification pending; supplement adoption open pending G12 evidence.
+**Status:** builder recommendation, ratification pending; supplement adoption closed by G12 evidence (reject, 2026-12-05).
 **Consequences.** 15-minute polling cadence; replay and negative tests stay byte-deterministic; a G12 rejection costs nothing (REST unaffected); build-tooling note: CoinGecko Docs MCP + Agent Skill used during the build, runtime stays plain REST.
 
 ## ADR-3 — Read-only agency boundary (and the FalseFill parking lineage)
@@ -140,5 +140,5 @@
 | 6 | RPC providers (primary/fallback, read-only) | Two independent read-only providers; verify G5 method coverage and rates on both | SPEC-BE §14, G5 |
 | 7 | Raw licensed-data retention + public excerpt policy | Private raw bodies ≥ judging + 90 days; public = hashes/metadata/short excerpts/source links per G10 | SPEC-BE §15, §19 |
 | 8 | External channel timing (push) | In the slice, Telegram-only, post-publication (ADR-9); multi-target + additional channels at v1, with material-evidence thresholds ratified before any new channel goes live | ADR-9 |
-| 9 | WS supplement adoption (G12) | Decide on measured evidence; default reject absent clear latency benefit | ADR-2 |
+| 9 | WS supplement adoption (G12) | **RESOLVED 2026-12-05: reject** (G12 measured evidence — `evidence/day-1/g12-ws-probe.json`; no clear latency benefit over REST) | ADR-2 |
 | 10 | Portfolio capacity across the four-project slate (ClaimFlow/StockSense/TraceWhy/LPVerdict) | Portfolio option, not commitment; confirm solo/team capacity before choosing how many to build | Index §3.A |
