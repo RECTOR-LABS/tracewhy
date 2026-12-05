@@ -157,7 +157,10 @@ export function createCgClient(options: CgClientOptions): CgClient {
     if (url.host !== CG_HOST) {
       throw new TypeError(`CoinGecko host allowlist violation: ${url.host}`);
     }
-    const search = new URLSearchParams();
+    // Registry paths carry §13 query fragments verbatim (e.g. the OHLCV
+    // aggregate/include_empty/limit pin), so seed from the path and let the
+    // caller's params override same-named entries.
+    const search = new URLSearchParams(url.search);
     for (const [name, value] of Object.entries(params)) {
       if (value === null) continue;
       search.set(name, redact(String(value)));
@@ -219,7 +222,14 @@ export function createCgClient(options: CgClientOptions): CgClient {
 
         const status = response.status;
         if (status >= 200 && status < 300) {
-          const read = await readBodyCapped(response);
+          // A body can error after headers arrive (e.g. the abort signal fires
+          // mid-stream): that is still a provider failure and must still record.
+          let read: BodyRead;
+          try {
+            read = await readBodyCapped(response);
+          } catch {
+            return makeFailure(status, {});
+          }
           if (read.exceeded) {
             return makeFailure(status, { response_bytes: read.exceeded.responseBytes });
           }

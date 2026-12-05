@@ -243,6 +243,38 @@ describe('createCgClient', () => {
     expect(leaked.sanitized_params.cursor).toBe('[REDACTED]');
   });
 
+  it('records PROVIDER_ERROR when the body stream errors after headers arrive', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      },
+    });
+    const { client } = makeClient([new Response(stream, { status: 200 })]);
+
+    const acq = await client.request('/coins/markets');
+
+    expect(acq.missing_reason).toBe('PROVIDER_ERROR');
+    expect(acq.http_status).toBe(200);
+    expect(acq.attempts).toBe(1);
+    expect(acq.raw_sha256).toBeUndefined();
+    expect(acq.canonical_sha256).toBeUndefined();
+    expect(AcquisitionSchema.safeParse(acq).success).toBe(true);
+  });
+
+  it('merges path-embedded query parameters with caller params', async () => {
+    const { client, calls } = makeClient([jsonResponse({ ok: 1 })]);
+
+    await client.request('/onchain/networks/solana/pools/pool-1/ohlcv/minute?aggregate=15&limit=99', {
+      currency: 'usd',
+      limit: 98,
+    });
+
+    const url = new URL(calls[0]!.url);
+    expect(url.searchParams.get('aggregate')).toBe('15');
+    expect(url.searchParams.get('limit')).toBe('98');
+    expect(url.searchParams.get('currency')).toBe('usd');
+  });
+
   it('serializes scalar params, drops nulls from the query, and keeps them in the record', async () => {
     const { client, calls } = makeClient([jsonResponse({ ok: 1 })]);
 
