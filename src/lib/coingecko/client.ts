@@ -10,7 +10,9 @@
  *   `run_id` stays empty here; Task 25's `recordAcquisition` binds it from its
  *   own `runId` input at persist time — the client is not run-scoped.
  * - Retries are bounded: 429 backs off honoring `Retry-After` (at most 3
- *   attempts), 5xx gets exactly 2 attempts, other 4xx are not retried. The
+ *   attempts) and otherwise rides the same backoff ladder as 5xx — exponential
+ *   with full jitter, 1 s base doubling per attempt; 5xx gets exactly 2
+ *   attempts; other 4xx are not retried. The
  *   error reason is the §15 missing-data code on the record; the schema has no
  *   free-text detail field, so the distinguishing status/byte evidence lives
  *   in `http_status` / hashes.
@@ -36,8 +38,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const MAX_JSON_DEPTH = 32;
 const RATE_LIMIT_MAX_ATTEMPTS = 3;
 const SERVER_ERROR_MAX_ATTEMPTS = 2;
-const SERVER_RETRY_DELAY_MS = 1_000;
-const RETRY_AFTER_FALLBACK_MS = 1_000;
+const RETRY_LADDER_BASE_MS = 1_000;
 const REDACTED = '[REDACTED]';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -67,6 +68,11 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Full jitter over the exponential ladder: uniform on [0, baseMs]. */
+function fullJitter(baseMs: number): number {
+  return Math.round(Math.random() * baseMs);
+}
+
 function resolveRetryAfterMs(headerValue: string | null, now: Date): number | null {
   const trimmed = headerValue?.trim();
   if (!trimmed) return null;
@@ -81,20 +87,21 @@ function resolveRetryAfterMs(headerValue: string | null, now: Date): number | nu
   return null;
 }
 
-/** Deepest object/array nesting; capped recursion so adversarial bodies cannot blow the stack. */
+/**
+ * Deepest object/array nesting. Visits every node — a visited depth never
+ * bounds an independent sibling subtree — and descends only while the depth
+ * is within the cap: once a container sits beyond `MAX_JSON_DEPTH` the
+ * verdict is settled, so recursion stays bounded for adversarial bodies.
+ */
 function jsonDepth(value: unknown): number {
   let maxDepth = 0;
   const walk = (node: unknown, depth: number): void => {
-    if (depth <= maxDepth) return;
-    if (Array.isArray(node)) {
-      maxDepth = depth;
-      if (depth > MAX_JSON_DEPTH) return; // already a violation; descending cannot change the verdict
-      for (const item of node) walk(item, depth + 1);
-    } else if (node !== null && typeof node === 'object') {
-      maxDepth = depth;
-      if (depth > MAX_JSON_DEPTH) return;
-      for (const child of Object.values(node as Record<string, unknown>)) walk(child, depth + 1);
-    }
+    const isContainer = Array.isArray(node) || (node !== null && typeof node === 'object');
+    if (!isContainer) return;
+    maxDepth = Math.max(maxDepth, depth);
+    if (depth > MAX_JSON_DEPTH) return; // beyond the cap the verdict is settled
+    const children: unknown[] = Array.isArray(node) ? node : Object.values(node as Record<string, unknown>);
+    for (const child of children) walk(child, depth + 1);
   };
   walk(value, 1);
   return maxDepth;
@@ -262,14 +269,15 @@ export function createCgClient(options: CgClientOptions): CgClient {
           const retryAfterMs = resolveRetryAfterMs(response.headers.get('retry-after'), now());
           if (retryAfterMs !== null) retryAfterSeconds = Math.round(retryAfterMs / 1000);
           if (attempts < RATE_LIMIT_MAX_ATTEMPTS) {
-            await sleep(retryAfterMs ?? RETRY_AFTER_FALLBACK_MS);
+            // Retry-After, when usable, supersedes the jittered ladder.
+            await sleep(retryAfterMs ?? fullJitter(RETRY_LADDER_BASE_MS * 2 ** (attempts - 1)));
             continue;
           }
           return makeFailure(status, { retry_after_seconds: retryAfterSeconds });
         }
 
         if (status >= 500 && status <= 599 && attempts < SERVER_ERROR_MAX_ATTEMPTS) {
-          await sleep(SERVER_RETRY_DELAY_MS);
+          await sleep(fullJitter(RETRY_LADDER_BASE_MS * 2 ** (attempts - 1)));
           continue;
         }
 

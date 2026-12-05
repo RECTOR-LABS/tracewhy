@@ -149,16 +149,51 @@ describe('createCgClient', () => {
     }
   });
 
-  it('retries 500 and 503 exactly once', async () => {
+  it('retries 500 and 503 exactly once with full-jitter backoff', async () => {
     for (const status of [500, 503]) {
       const { client, calls, sleeps } = makeClient([statusResponse(status), statusResponse(status)]);
       const acq = await client.request('/coins/markets');
       expect(acq.missing_reason).toBe('PROVIDER_ERROR');
       expect(acq.http_status).toBe(status);
       expect(acq.attempts).toBe(2);
-      expect(sleeps).toEqual([1000]);
+      expect(sleeps).toHaveLength(1);
+      expect(sleeps[0]).toBeGreaterThanOrEqual(0);
+      expect(sleeps[0]).toBeLessThanOrEqual(1000);
       expect(calls).toHaveLength(2);
     }
+  });
+
+  it('backs off on the jittered exponential ladder when a 429 carries no Retry-After', async () => {
+    const noHeader = (): Response =>
+      new Response(bytesOf({ status: 429 }), { status: 429 });
+    const { client, calls, sleeps } = makeClient([noHeader(), noHeader(), noHeader()]);
+
+    const acq = await client.request('/global');
+
+    expect(acq.missing_reason).toBe('PROVIDER_ERROR');
+    expect(acq.attempts).toBe(3);
+    expect(acq.retry_after_seconds).toBeUndefined();
+    expect(sleeps).toHaveLength(2);
+    expect(sleeps[0]).toBeGreaterThanOrEqual(0);
+    expect(sleeps[0]).toBeLessThanOrEqual(1000);
+    expect(sleeps[1]).toBeGreaterThanOrEqual(0);
+    expect(sleeps[1]).toBeLessThanOrEqual(2000);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('detects nesting beyond the cap in a later sibling subtree', async () => {
+    let deep: unknown = 'leaf';
+    for (let i = 0; i < 40; i += 1) {
+      deep = { nested: deep };
+    }
+    const body = bytesOf([{}, deep]);
+    const { client } = makeClient([new Response(body)]);
+
+    const acq = await client.request('/coins/markets');
+
+    expect(acq.missing_reason).toBe('PROVIDER_ERROR');
+    expect(acq.raw_sha256).toBe(rawHash(body));
+    expect(acq.canonical_sha256).toBeUndefined();
   });
 
   it('records malformed JSON as PROVIDER_ERROR with the raw hash', async () => {
