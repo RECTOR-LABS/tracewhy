@@ -56,7 +56,9 @@ const describeType = (value) => {
       (entry) => entry === null || ['string', 'number', 'boolean'].includes(typeof entry),
     );
     if (scalarish) {
-      const kinds = [...new Set(value.map((entry) => (entry === null ? 'null' : typeof entry)))].sort();
+      const kinds = [
+        ...new Set(value.map((entry) => (entry === null ? 'null' : typeof entry))),
+      ].sort();
       return `array<${kinds.join('|')}>`;
     }
     if (value.every(Array.isArray)) return 'array<array>';
@@ -66,7 +68,9 @@ const describeType = (value) => {
 };
 
 const resolvePath = (obj, dotted) =>
-  dotted.split('.').reduce((acc, part) => (acc === null || acc === undefined ? acc : acc[part]), obj);
+  dotted
+    .split('.')
+    .reduce((acc, part) => (acc === null || acc === undefined ? acc : acc[part]), obj);
 
 /** Presence per §15 missing-data taxonomy for a documented field. */
 const fieldPresence = (value) =>
@@ -75,7 +79,11 @@ const fieldPresence = (value) =>
 const documentedFieldMatrix = (obj, fields) =>
   Object.fromEntries(
     fields.map((field) => {
-      const value = resolvePath(obj, field);
+      // Root guard: a null/undefined root (error-shaped or empty body, no
+      // data wrapper) means nothing was returned — every field is undefined,
+      // NOT_RETURNED, so the documented-fields assertion fails. Without it,
+      // resolvePath(null, f) would yield null (presence NULL) and false-pass.
+      const value = obj === null || obj === undefined ? undefined : resolvePath(obj, field);
       return [
         field,
         { presence: fieldPresence(value), type: value === undefined ? null : describeType(value) },
@@ -140,7 +148,10 @@ const documentedFieldCounts = (rows, fields) =>
         if (value === undefined) notReturned += 1;
         else if (value === null) nulls += 1;
       }
-      return [field, { not_returned_rows: notReturned, null_rows: nulls, sampled_rows: rows.length }];
+      return [
+        field,
+        { not_returned_rows: notReturned, null_rows: nulls, sampled_rows: rows.length },
+      ];
     }),
   );
 
@@ -161,7 +172,13 @@ const marketChartPath = `/coins/${TARGET_COIN_ID}/market_chart/range?vs_currency
 const tradesFromSec = nowSec - TRADES_WINDOW_SECONDS;
 const poolTradesPath = `/onchain/networks/${NETWORK}/pools/${TARGET_POOL}/trades/range?from=${tradesFromSec}&to=${nowSec}&include_anomalous=true&per_page=${TRADES_PER_PAGE}`;
 
-const tradesDocumentedFields = ['tx_hash', 'block_timestamp', 'kind', 'volume_in_usd', 'is_anomalous'];
+const tradesDocumentedFields = [
+  'tx_hash',
+  'block_timestamp',
+  'kind',
+  'volume_in_usd',
+  'is_anomalous',
+];
 
 // ---- per-endpoint analyzers (deterministic, no values recorded) ----
 
@@ -229,7 +246,8 @@ const analyzeCategories = ({ status, json }) => {
   const assertions = {
     categories_http_200: status === 200,
     categories_rows_returned: rows.length > 0,
-    categories_row_ids_all_strings: rows.length > 0 && rows.every((row) => typeof row.id === 'string'),
+    categories_row_ids_all_strings:
+      rows.length > 0 && rows.every((row) => typeof row.id === 'string'),
     categories_documented_fields_returned: allReturned(matrix),
   };
   return {
@@ -247,7 +265,11 @@ const analyzeCategories = ({ status, json }) => {
 
 const analyzeGlobal = ({ status, json }) => {
   const data = isObjectRow(json?.data) ? json.data : null;
-  const documented = ['market_cap_change_percentage_24h_usd', 'volume_change_percentage_24h_usd', 'updated_at'];
+  const documented = [
+    'market_cap_change_percentage_24h_usd',
+    'volume_change_percentage_24h_usd',
+    'updated_at',
+  ];
   const matrix = documentedFieldMatrix(data, documented);
   const assertions = {
     global_http_200: status === 200,
@@ -268,7 +290,11 @@ const analyzeTrending = ({ status, json }) => {
   // (observed keys: categories, coins, nfts, rwas) — no data wrapper.
   const coins = Array.isArray(json?.coins) ? json.coins.filter(isObjectRow) : [];
   const firstRow = coins[0] ?? null;
-  const firstItem = isObjectRow(firstRow?.item) ? firstRow.item : isObjectRow(firstRow) ? firstRow : null;
+  const firstItem = isObjectRow(firstRow?.item)
+    ? firstRow.item
+    : isObjectRow(firstRow)
+      ? firstRow
+      : null;
   const documented = ['coins'];
   const matrix = documentedFieldMatrix(json, documented);
   const assertions = {
@@ -298,7 +324,13 @@ const analyzeTrending = ({ status, json }) => {
 const analyzePoolDetail = ({ status, json }) => {
   const data = isObjectRow(json?.data) ? json.data : null;
   const attributes = isObjectRow(data?.attributes) ? data.attributes : null;
-  const documented = ['address', 'reserve_in_usd', 'volume_usd', 'transactions', 'price_change_percentage'];
+  const documented = [
+    'address',
+    'reserve_in_usd',
+    'volume_usd',
+    'transactions',
+    'price_change_percentage',
+  ];
   const matrix = documentedFieldMatrix(attributes, documented);
   const assertions = {
     pool_detail_http_200: status === 200,
@@ -331,7 +363,9 @@ const analyzePoolOhlcv = ({ status, json }) => {
         row.every((entry) => entry === null || typeof entry === 'number'),
     );
   const columnTypes = [0, 1, 2, 3, 4, 5].map((index) => {
-    const kinds = [...new Set(list.map((row) => (row[index] === null ? 'null' : typeof row[index])))].sort();
+    const kinds = [
+      ...new Set(list.map((row) => (row[index] === null ? 'null' : typeof row[index]))),
+    ].sort();
     return kinds.join('|');
   });
   const assertions = {
@@ -372,7 +406,9 @@ const analyzeMarketChart = ({ status, json }) => {
         typeof pair[0] === 'number' &&
         (typeof pair[1] === 'number' || pair[1] === null),
     );
-  const valueTypes = [...new Set(prices.map((pair) => (pair?.[1] === null ? 'null' : typeof pair?.[1])))].sort();
+  const valueTypes = [
+    ...new Set(prices.map((pair) => (pair?.[1] === null ? 'null' : typeof pair?.[1]))),
+  ].sort();
   const assertions = {
     market_chart_http_200: status === 200,
     market_chart_prices_returned_non_empty: prices.length > 0,
@@ -400,7 +436,12 @@ const analyzePoolTrades = ({ status, json }) => {
   const firstAttributes = rows.length > 0 ? rowAttributes(rows[0]) : null;
   const matrix = documentedFieldMatrix(firstAttributes, tradesDocumentedFields);
   const counts = documentedFieldCounts(rows.map(rowAttributes), tradesDocumentedFields);
-  const cursor = json?.meta?.next_cursor !== undefined ? ['meta.next_cursor', json.meta.next_cursor] : json?.next_cursor !== undefined ? ['next_cursor', json.next_cursor] : null;
+  const cursor =
+    json?.meta?.next_cursor !== undefined
+      ? ['meta.next_cursor', json.meta.next_cursor]
+      : json?.next_cursor !== undefined
+        ? ['next_cursor', json.next_cursor]
+        : null;
   const assertions = {
     trades_http_200: status === 200,
     trades_rows_returned_non_empty: rows.length > 0,
@@ -421,7 +462,14 @@ const analyzePoolTrades = ({ status, json }) => {
     row_envelope: 'jsonapi { id, type, attributes } — documented fields live under attributes',
     // Cursor location is part of the frozen contract (meta.next_cursor per
     // docs); its value is never recorded, only where it lives and its type.
-    cursor: cursor === null ? { location: 'absent', presence: 'NOT_RETURNED', type: null } : { location: cursor[0], presence: fieldPresence(cursor[1]), type: describeType(cursor[1]) },
+    cursor:
+      cursor === null
+        ? { location: 'absent', presence: 'NOT_RETURNED', type: null }
+        : {
+            location: cursor[0],
+            presence: fieldPresence(cursor[1]),
+            type: describeType(cursor[1]),
+          },
     documented_fields: matrix,
     documented_field_counts: counts,
     observed_first_row_fields: observeFields(rows[0] ?? null),
@@ -449,16 +497,9 @@ const analyzers = [
 const endpointResults = [];
 for (const [index, endpoint] of analyzers.entries()) {
   if (index > 0) await sleep(ENDPOINT_SPACING_MS);
+  let result;
   try {
-    const result = await cgFetch(endpoint.path, { apiKey });
-    const analyzed = endpoint.analyze(result);
-    // Forensics for non-200 runs: top-level parsed shape, names only (an
-    // unparsable body means the edge served a non-JSON payload, e.g. HTML).
-    analyzed.response_shape =
-      result.json === null || typeof result.json !== 'object'
-        ? { parsed: result.json === null ? 'unparsable-body' : typeof result.json, keys: null }
-        : { parsed: Array.isArray(result.json) ? 'array' : 'object', keys: Object.keys(result.json).sort() };
-    endpointResults.push(analyzed);
+    result = await cgFetch(endpoint.path, { apiKey });
   } catch (error) {
     endpointResults.push({
       key: endpoint.key,
@@ -466,7 +507,19 @@ for (const [index, endpoint] of analyzers.entries()) {
       error: error?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK',
       error_message: String(error?.message ?? error),
     });
+    continue;
   }
+  const analyzed = endpoint.analyze(result);
+  // Forensics for non-200 runs: top-level parsed shape, names only (an
+  // unparsable body means the edge served a non-JSON payload, e.g. HTML).
+  analyzed.response_shape =
+    result.json === null || typeof result.json !== 'object'
+      ? { parsed: result.json === null ? 'unparsable-body' : typeof result.json, keys: null }
+      : {
+          parsed: Array.isArray(result.json) ? 'array' : 'object',
+          keys: Object.keys(result.json).sort(),
+        };
+  endpointResults.push(analyzed);
 }
 
 const evidence = {
@@ -481,7 +534,8 @@ const evidence = {
     endpoints_called: analyzers.length,
     bounded_calls_per_endpoint: 1,
     spacing_ms_between_calls: ENDPOINT_SPACING_MS,
-    evidence_content: 'field names + observed JSON types + presence counts only; no licensed market content',
+    evidence_content:
+      'field names + observed JSON types + presence counts only; no licensed market content',
     window_note:
       'Gate sampling windows (7-day market chart, 1-hour trades) are schema-sampling windows set by the Task 6 brief; product windows differ per §13.',
   },
