@@ -37,3 +37,5 @@ This is a documentation-based coverage claim, not a live probe: every Task 11 st
 ## In-task ledger: path-credential redaction
 
 The Task 2 review flagged that `redactUrl` masked userinfo and query credentials but not path segments, and the Task 11 dispatch carried the rule: if a path-keyed provider is chosen, extend `redactUrl` in-task and ledger it. QuickNode — the chosen fallback — is path-keyed, so `scripts/gate/lib.mjs` `redactUrl` now masks a token-shaped final path segment (16+ URL-safe characters, no dot; version segments like `/v1` and file names like `graph.json` are never masked), covered by tests in `scripts/gate/lib.test.mjs` (commit `26fa0ef`, "fix: mask path-embedded credentials in redactUrl").
+
+This fix covers the gate library only: `scripts/gate/lib.mjs` is runtime-import-forbidden, so the runtime RPC client carries its own URL redaction, and the plan's Task 2 wording it would mirror says "userinfo/query" only. Requirement for that runtime redactor: mask the path-embedded credential segment too, or the QuickNode fallback's access token leaks into runtime logs.
