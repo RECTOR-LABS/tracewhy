@@ -1,0 +1,85 @@
+{
+  "gate": "G4",
+  "name": "dlmm-verify",
+  "checked_at": "2026-12-05T05:07:25.874Z",
+  "network": "solana",
+  "target": {
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "quote_mint": "So11111111111111111111111111111111111111112",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "expected_pool_program_owner": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+    "expected_mint_program_owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "dex_family": "meteora_dlmm"
+  },
+  "provider_role": "primary",
+  "endpoint": "https://mainnet.helius-rpc.com/?api-key=%5BREDACTED%5D",
+  "credential_transport": "endpoint URL only (query parameter or path segment; redacted above) — never a request body, never a logged string",
+  "commitment": "finalized",
+  "calls": [
+    {
+      "method": "getSlot",
+      "http_status": 200,
+      "raw_hash": "03612095b8d0a98251f36ffe275ac892ddc0d0d05669a2443d028c220e20f815"
+    },
+    {
+      "method": "getMultipleAccounts",
+      "http_status": 200,
+      "raw_hash": "371250d79d8b37e8b44e70e55a327e5e2d56e88361372bf64111af10d20a618c",
+      "context_slot": 477653332
+    },
+    {
+      "method": "getMultipleAccounts",
+      "http_status": 200,
+      "raw_hash": "ff8101ea7b556ee7c095da4fb383b36579f6b91e3e9b366bef3e7d93f49c4895",
+      "context_slot": 477653332
+    },
+    {
+      "method": "getTokenSupply",
+      "http_status": 200,
+      "raw_hash": "076fbc502fc6bfbaa8128a733fabfaf1775c466d0e52df790f38c384632b7e23",
+      "context_slot": 477653332
+    }
+  ],
+  "assertions": {
+    "pool_owner_matches_expected_program": true,
+    "pool_space_matches_data_length": true,
+    "pool_discriminator_matches_lbpair": true,
+    "pool_decodes_with_pinned_sdk": true,
+    "mints_owner_matches_expected_token_program": true,
+    "mints_space_matches_spl_mint_layout": true,
+    "token_mints_match_global_constraints_pair": true,
+    "reserve_addresses_match_fetched_vaults": true,
+    "vaults_owner_matches_expected_token_program": true,
+    "vaults_space_matches_spl_token_account_layout": true,
+    "jup_supply_integer_units": true,
+    "jup_supply_decimals_recorded": true,
+    "checks_at_recorded_slot": true
+  },
+  "recorded_slot": 477653332,
+  "decoded_pool": {
+    "sdk": "@meteora-ag/dlmm@1.9.14",
+    "decode_path": "decodeAccount(createProgram(connection), \"lbPair\", fetched bytes) — offline, read-only",
+    "token_x_mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "token_y_mint": "So11111111111111111111111111111111111111112",
+    "reserve_x": "37XRwFkmrvrh57MuyHJ651qwXikmsUbcH29Uj5USWq1E",
+    "reserve_y": "5rJ5PvB5MyxsyV9VSid2esNLJUykRiq9xcGxnMmoDJhh",
+    "active_id": "151",
+    "bin_step": 80,
+    "last_updated_at": "1778751798",
+    "version": 1,
+    "pair_type": 0,
+    "status": 0,
+    "orientation_note": "Global Constraints record the JUP/SOL orientation as-is: the pair membership is asserted, which side holds JUP is recorded, never enforced"
+  },
+  "jup_side": "x",
+  "supply": {
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "amount": "6861485398376769",
+    "decimals": 6
+  },
+  "response_context_slots": [
+    477653332,
+    477653332,
+    477653332
+  ]
+}
