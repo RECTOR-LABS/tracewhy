@@ -190,10 +190,12 @@ describe('g5 gate evidence contract', () => {
         },
       },
     });
-    // Credential-bearing endpoint URL (query-param form — the placement the
-    // primary provider actually uses; undici rejects userinfo-form URLs): every
-    // recorded provider string that embeds it must come out redacted.
-    const fallbackUrl = `http://127.0.0.1:${fallback.port}/?apikey=supersecretvalue`;
+    // Credential-bearing endpoint URL in path-token form — the fallback's
+    // real placement (path-embedded access token) AND the blind spot under
+    // review: a bare path token matches no writeEvidence key-like label, so
+    // the payload backstop stays silent and the gate's own redaction is the
+    // only defense for provider-controlled error text.
+    const fallbackUrl = `http://127.0.0.1:${fallback.port}/tokensecretvalue12345`;
     fallback.responses.getTokenSupply = {
       rpcError: { code: -32000, message: `Method not found for ${fallbackUrl}` },
     };
@@ -234,13 +236,12 @@ describe('g5 gate evidence contract', () => {
 
       // Redaction invariant: provider-controlled error text never carries the
       // endpoint credential — neither the 200-with-JSON-RPC-error string nor
-      // the non-200 message lands un-redacted anywhere in the evidence.
-      // redactUrl masks the value via URLSearchParams, which percent-encodes
-      // the [REDACTED] marker to %5BREDACTED%5D in recorded query strings.
+      // the non-200 message lands un-redacted anywhere in the evidence. Path
+      // segments are replaced literally, so the marker stays readable.
       const serialized = JSON.stringify(evidence);
-      expect(serialized).not.toContain('supersecretvalue');
-      expect(fallbackSupply.rpc_error).toContain('REDACTED');
-      expect(fallbackSignatures.error_message).toContain('REDACTED');
+      expect(serialized).not.toContain('tokensecretvalue12345');
+      expect(fallbackSupply.rpc_error).toContain('[REDACTED]');
+      expect(fallbackSignatures.error_message).toContain('[REDACTED]');
     } finally {
       primary.server.close();
       fallback.server.close();
