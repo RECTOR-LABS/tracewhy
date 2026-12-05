@@ -258,7 +258,9 @@ describe('classifyMove', () => {
     expect(interval.direction).toBe('up');
     expect(interval.cumulative_return_pre_extension).toBe('8.24321600');
     expect(interval.cumulative_return_extended).toBe('10.40808032');
-    expect(interval.candle_count).toBe(6);
+    // Five +2% candles; usable[extended.start]'s close is the prior close
+    // anchoring move_start, not itself counted.
+    expect(interval.candle_count).toBe(5);
     expect(interval.search_cap_intervals).toBe(96);
     expect(interval.candle_coverage_status).toBe('FULL');
     expect(interval.no_configured_move).toBe(false);

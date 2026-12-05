@@ -111,8 +111,10 @@ export function classifyMove(
   }
 
   const extended = extendBackward(returns, selection);
-  // Return index i pairs usable rows i and i+1, so the interval's first
-  // candle sits at the start return index and its last at end + 1.
+  // Return index i pairs usable rows i and i+1: usable[extended.start] is the
+  // prior close the first move candle is measured from — the interval's start
+  // instant, not itself a candle of the move. The move's candles are
+  // usable[extended.start + 1 .. selection.end + 1], one per return spanned.
   const startCandle = usable[extended.start]!;
   const preExtensionStartCandle = usable[selection.start]!;
   const endCandle = usable[selection.end + 1]!;
@@ -128,7 +130,7 @@ export function classifyMove(
     pre_extension_end: iso(endCandle.closeTimeMs),
     cumulative_return_pre_extension: selection.cumulative,
     cumulative_return_extended: extended.cumulative,
-    candle_count: selection.end - extended.start + 2,
+    candle_count: selection.end - extended.start + 1,
     search_cap_intervals: policy.max_return_intervals,
     no_configured_move: false,
     candle_coverage_status: 'FULL',
