@@ -27,7 +27,10 @@
  *   recovery chain into the takeover: the abandoned run is terminalized
  *   (`FAILED`/`INTERNAL_ERROR`, lease cleared), the new run links it via
  *   `previous_run_id`, `restart_recovery_count` increments — and the new tick
- *   still publishes (`NEW_TICK_PUBLISH`).
+ *   still publishes (`NEW_TICK_PUBLISH`). Deliberate asymmetry: the
+ *   `resumeOrRecover` RECOVER branch keeps §5.3's letter — predecessor lease
+ *   expired/cleared, `lifecycle` left `RUNNING` — so predecessor
+ *   terminalization there remains a controller call (flagged).
  * - Missed older ticks are summarized, never replayed (§5.7): one
  *   `skipped_ticks` row per boundary, bounded below by
  *   `last_completed_tick`, excluding boundaries that already have a run.
@@ -255,8 +258,11 @@ export async function acquireLease(
  * An expired-lease takeover over a still-`RUNNING` active run (crash + expiry
  * + next boundary) terminalizes the abandoned run (`FAILED`/`INTERNAL_ERROR`,
  * lease cleared), links the new run to it via `previous_run_id`, increments
- * `restart_recovery_count` — the same chain `resumeOrRecover` builds — while
- * the new tick still publishes (`NEW_TICK_PUBLISH`).
+ * `restart_recovery_count` — the same linkage `resumeOrRecover` builds —
+ * while the new tick still publishes (`NEW_TICK_PUBLISH`). Unlike the RECOVER
+ * branch, the takeover also terminalizes the predecessor; RECOVER follows
+ * §5.3's letter (predecessor stays `RUNNING`, lease expired) — a documented
+ * asymmetry pending a controller call on uniformity.
  */
 export async function createRun(db: DbClient, input: CreateRunInput): Promise<CreateRunResult> {
   const scheduled = new Date(input.scheduledAt);
