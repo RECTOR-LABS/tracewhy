@@ -1,0 +1,187 @@
+{
+  "gate": "G5",
+  "name": "rpc-providers",
+  "checked_at": "2026-12-05T06:00:55.167Z",
+  "network": "solana",
+  "commitment": "finalized",
+  "target": {
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg"
+  },
+  "endpoints_recorded": false,
+  "forbidden_methods_guarded": [
+    "getTokenLargestAccounts",
+    "requestAirdrop",
+    "sendTransaction",
+    "simulateTransaction"
+  ],
+  "methods_used": [
+    "getSlot",
+    "getMultipleAccounts",
+    "getAccountInfo",
+    "getTokenSupply",
+    "getSignaturesForAddress"
+  ],
+  "token_largest_accounts_used": false,
+  "rate_probe_shape": {
+    "method": "getSlot",
+    "calls": 10,
+    "note": "sequential; measured observation, no pass threshold"
+  },
+  "providers": [
+    {
+      "role": "primary",
+      "env_name": "SOLANA_RPC_PRIMARY_URL",
+      "methods": {
+        "getSlot": {
+          "method": "getSlot",
+          "latency_ms": 114,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "slot": 477668308
+          }
+        },
+        "getMultipleAccounts": {
+          "method": "getMultipleAccounts",
+          "latency_ms": 75,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": 477668308,
+            "accounts_returned": 2,
+            "owners": [
+              "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+            ]
+          }
+        },
+        "getAccountInfo": {
+          "method": "getAccountInfo",
+          "latency_ms": 30,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": 477668309,
+            "account_present": true,
+            "owner": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+            "space": 904
+          }
+        },
+        "getTokenSupply": {
+          "method": "getTokenSupply",
+          "latency_ms": 230,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "amount": "6861485398376769",
+            "decimals": 6
+          }
+        },
+        "getSignaturesForAddress": {
+          "method": "getSignaturesForAddress",
+          "latency_ms": 99,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": null,
+            "signatures_returned": 10
+          }
+        }
+      },
+      "latency_table_ms": {
+        "getSlot": 114,
+        "getMultipleAccounts": 75,
+        "getAccountInfo": 30,
+        "getTokenSupply": 230,
+        "getSignaturesForAddress": 99
+      },
+      "rate_probe": {
+        "calls": 10,
+        "failures": 0,
+        "elapsed_ms": 288,
+        "calls_per_second": 34.72,
+        "min_latency_ms": 26,
+        "max_latency_ms": 32
+      }
+    },
+    {
+      "role": "fallback",
+      "env_name": "SOLANA_RPC_FALLBACK_URL",
+      "methods": {
+        "getSlot": {
+          "method": "getSlot",
+          "latency_ms": 237,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "slot": 477668312
+          }
+        },
+        "getMultipleAccounts": {
+          "method": "getMultipleAccounts",
+          "latency_ms": 248,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": 477668314,
+            "accounts_returned": 2,
+            "owners": [
+              "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+            ]
+          }
+        },
+        "getAccountInfo": {
+          "method": "getAccountInfo",
+          "latency_ms": 200,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": 477668315,
+            "account_present": true,
+            "owner": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+            "space": 904
+          }
+        },
+        "getTokenSupply": {
+          "method": "getTokenSupply",
+          "latency_ms": 190,
+          "http_status": 403,
+          "ok": false,
+          "reason": "HTTP 403"
+        },
+        "getSignaturesForAddress": {
+          "method": "getSignaturesForAddress",
+          "latency_ms": 191,
+          "http_status": 200,
+          "ok": true,
+          "observed": {
+            "context_slot": null,
+            "signatures_returned": 10
+          }
+        }
+      },
+      "latency_table_ms": {
+        "getSlot": 237,
+        "getMultipleAccounts": 248,
+        "getAccountInfo": 200,
+        "getTokenSupply": 190,
+        "getSignaturesForAddress": 191
+      },
+      "rate_probe": {
+        "skipped": true,
+        "reason": "a required method failed; sequential rate not measured"
+      }
+    }
+  ],
+  "assertions": {
+    "primary_all_five_methods_succeed": true,
+    "fallback_all_five_methods_succeed": false,
+    "reads_work_without_token_largest_accounts": true
+  },
+  "failed_assertions": [
+    "fallback_all_five_methods_succeed"
+  ],
+  "pass": false
+}
