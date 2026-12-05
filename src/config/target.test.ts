@@ -196,4 +196,18 @@ describe('TargetConfigSchema', () => {
     };
     expect(TargetConfigSchema.safeParse({ ...cfg, schedule }).success).toBe(false);
   });
+
+  it('rejects unknown keys so document drift cannot slip past the hash (FR-01)', () => {
+    const cfg = loadTargetConfig('production');
+    expect(TargetConfigSchema.safeParse({ ...cfg, stray_field: true }).success).toBe(false);
+    expect(
+      TargetConfigSchema.safeParse({
+        ...cfg,
+        freshness_limits: { ...cfg.freshness_limits, stray: 1 },
+      }).success,
+    ).toBe(false);
+    expect(
+      TargetConfigSchema.safeParse({ ...cfg, schedule: { ...cfg.schedule, stray: 1 } }).success,
+    ).toBe(false);
+  });
 });

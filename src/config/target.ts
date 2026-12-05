@@ -35,7 +35,7 @@ const Rfc3339Utc = z
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/, 'UTC RFC 3339 instant');
 
 const ScheduleSchema = z
-  .object({
+  .strictObject({
     cadence_minutes: z.number().int().positive(),
     anchor: z.literal(':00/:15/:30/:45 UTC'),
     profile: z.enum(['production', 'demo']),
@@ -49,10 +49,10 @@ const ScheduleSchema = z
     'production schedules carry no cadence_seconds; the demo profile pins cadence_seconds to 60',
   );
 
-export const FreshnessLimitsSchema = z.object({
+export const FreshnessLimitsSchema = z.strictObject({
   market_24h: z.number().int().positive(),
   pool_trade: z
-    .object({
+    .strictObject({
       floor: z.number().int().positive(),
       cap: z.number().int().positive(),
       p95_seconds: z.number().nonnegative(),
@@ -67,7 +67,7 @@ export const FreshnessLimitsSchema = z.object({
 });
 
 /** §2 candle-coverage policy: 24 h search cap, 96 returns / 97 closes, limit=99. */
-const CandleCoveragePolicySchema = z.object({
+const CandleCoveragePolicySchema = z.strictObject({
   search_window_hours: z.number().int().positive(),
   max_return_intervals: z.number().int().positive(),
   required_eligible_closes: z.number().int().positive(),
@@ -77,7 +77,7 @@ const CandleCoveragePolicySchema = z.object({
 });
 
 /** §2 trade-window policy: padded move window, two-page cap, quiet baseline. */
-const TradeWindowPolicySchema = z.object({
+const TradeWindowPolicySchema = z.strictObject({
   pad_seconds: z.number().int().positive(),
   include_anomalous: z.literal(true),
   max_pages: z.number().int().positive(),
@@ -86,24 +86,24 @@ const TradeWindowPolicySchema = z.object({
 });
 
 /** §12.4 liquidity-prior policy: one-hour prior window, 5% material threshold. */
-const LiquidityPriorPolicySchema = z.object({
+const LiquidityPriorPolicySchema = z.strictObject({
   prior_window_seconds: z.number().int().positive(),
   material_change_pct: DecimalString,
 });
 
-export const TargetConfigSchema = z.object({
+export const TargetConfigSchema = z.strictObject({
   config_id: z.literal('tracewhy:v1:jup'),
   coin_id: z.literal('jupiter-exchange-solana'),
   mint: Base58Address,
   network: z.literal('solana'),
   pool: Base58Address,
-  expected_owners: z.object({
+  expected_owners: z.strictObject({
     pool_program: Base58Address,
     mint_program: Base58Address,
   }),
   dex_family: z.literal('meteora_dlmm'),
   schedule: ScheduleSchema,
-  move_thresholds: z.object({ acute_pct: DecimalString, large_pct: DecimalString }),
+  move_thresholds: z.strictObject({ acute_pct: DecimalString, large_pct: DecimalString }),
   finality_buffer_seconds: z.number().int().positive(),
   freshness_limits: FreshnessLimitsSchema,
   candle_coverage_policy: CandleCoveragePolicySchema,
