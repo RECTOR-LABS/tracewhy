@@ -54,11 +54,13 @@ export function sha256Hex(bytes) {
  * Header-authenticated GET against the CoinGecko Pro API.
  * Waits out `Retry-After` (seconds; capped at 30 s, 1 s default when absent)
  * and retries on 429 up to `MAX_CG_ATTEMPTS` attempts in total.
+ * `baseUrl` overrides the API origin for offline gate tests only; production
+ * gate runs never pass it.
  * Returns `{ status, json, rawBytes, attempts }`; network failures and timeouts throw.
  */
-export async function cgFetch(coingeckoPath, { apiKey, timeoutMs } = {}) {
+export async function cgFetch(coingeckoPath, { apiKey, timeoutMs, baseUrl } = {}) {
   if (!apiKey) throw new Error('cgFetch: apiKey is required');
-  const url = `${CG_API_BASE}${coingeckoPath}`;
+  const url = `${baseUrl ?? CG_API_BASE}${coingeckoPath}`;
   let attempts = 0;
   for (;;) {
     attempts += 1;
