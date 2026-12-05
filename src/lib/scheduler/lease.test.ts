@@ -454,4 +454,33 @@ describe('markMissedTicks', () => {
       db.close();
     }
   });
+
+  it('fails loudly when last_completed_tick is not a parsable instant', async () => {
+    const db = await openDbOn('missed-drift.db');
+    try {
+      const clock = clockAt();
+      const created = await createRun(
+        db,
+        createRunInput(tickKey(instantAt(0)), instantAt(0), clock),
+      );
+      await db.execute({
+        sql: "UPDATE runs SET lifecycle = 'SUCCEEDED', stage = 'COMPLETED' WHERE run_id = ?",
+        args: [created.runId],
+      });
+      // Format drift in a future completion writer must not silently disable
+      // SKIP_MISSED summarization (§5.7).
+      await db.execute({
+        sql: 'UPDATE scheduler_state SET active_run_id = NULL, lease_owner = NULL, lease_expires_at = NULL, last_completed_tick = ? WHERE state_id = 1',
+        args: ['format-drift'],
+      });
+
+      clock.advance(75 * 60 + 1);
+      await expect(markMissedTicks(db, clock)).rejects.toThrow(/last_completed_tick/);
+      expect(await runCount(db)).toBe(1);
+      const skipped = await db.execute('SELECT tick_key FROM skipped_ticks');
+      expect(skipped.rows).toHaveLength(0); // the transaction rolled back whole
+    } finally {
+      db.close();
+    }
+  });
 });

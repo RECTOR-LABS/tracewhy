@@ -29,8 +29,15 @@
  * Every mutation runs under `BEGIN IMMEDIATE` through libsql `write`
  * transactions, and under an in-process lock per connection: a single libsql
  * connection cannot host parallel transactions, so same-connection callers
- * (tests, the migrate CLI) serialize deterministically; cross-instance
- * serialization comes from the database write lock.
+ * (tests, the migrate CLI) serialize deterministically. Cross-instance
+ * serialization is the database write lock; exactly-once run creation holds
+ * there too (a racing invocation fails at the write path, never creating a
+ * second run), but it surfaces as an error — libsql's default busy timeout
+ * fails immediately, so a true same-instant race on `file:` databases throws
+ * SQLITE_BUSY rather than resolving to `DUPLICATE_NO_PUBLISH`. The graceful
+ * duplicate path covers sequential retries; a tick route should expect a 500
+ * (not a duplicate 200) on a genuine same-instant race, self-healing at the
+ * next boundary's invocation.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -499,7 +506,13 @@ export async function markMissedTicks(db: DbClient, clock: Clock): Promise<numbe
       if (state.last_completed_tick === null) return 0;
 
       const startMs = Date.parse(state.last_completed_tick);
-      if (Number.isNaN(startMs)) return 0;
+      if (Number.isNaN(startMs)) {
+        // Format drift in a future completion writer must not silently stop
+        // SKIP_MISSED summarization (§5.7); fail loudly instead.
+        throw new Error(
+          `markMissedTicks: last_completed_tick is not a parsable instant: ${state.last_completed_tick}`,
+        );
+      }
 
       let first =
         Math.floor(startMs / PRODUCTION_TICK_INTERVAL_MS) * PRODUCTION_TICK_INTERVAL_MS
