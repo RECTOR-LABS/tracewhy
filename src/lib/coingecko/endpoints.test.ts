@@ -25,7 +25,7 @@ import {
   mapCoinCategories,
 } from './endpoints';
 import { recordAcquisition } from './persist';
-import { fetchTradesWindow } from './trades';
+import { fetchTradesWindow, TradesBudgetExhaustedError } from './trades';
 
 const TICK = '2026-12-05T00:00:00.000Z';
 const POOL = 'C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg';
@@ -280,8 +280,10 @@ describe('endpoint registry', () => {
       schema.safeParse(tradesPage([tradeRow(1, timestamp, { is_anomalous: 'no' })])).success,
     ).toBe(false);
 
-    // Cursor-exhausted wire form is terminal: meta absent, or next_cursor null.
+    // Cursor-exhausted wire form is terminal: meta absent, meta present
+    // without next_cursor, or next_cursor null.
     expect(schema.safeParse({ data: [] }).success).toBe(true);
+    expect(schema.safeParse({ data: [], meta: {} }).success).toBe(true);
     expect(schema.safeParse(tradesPage([], null)).success).toBe(true);
   });
 
@@ -490,12 +492,15 @@ describe('fetchTradesWindow', () => {
   it('treats an absent meta.next_cursor as the terminal page', async () => {
     const db = await openDbOn('trades-terminal.sqlite');
     await insertRun(db, RUN_ID);
-    const { client, calls } = makeClient([jsonOk(tradesPage([tradeRow(1, '2026-12-04T23:51:00Z')]))]);
+    const { client, calls } = makeClient([
+      jsonOk({ data: [tradeRow(1, '2026-12-04T23:51:00Z')], meta: {} }),
+    ]);
 
     const result = await fetchTradesWindow(client, db, input);
 
     expect(calls).toHaveLength(1);
     expect(result.pages).toHaveLength(1);
+    expect(result.pages[0]!.rows).toHaveLength(1);
     expect(result.pages[0]!.nextCursor).toBeNull();
   });
 
@@ -514,7 +519,7 @@ describe('fetchTradesWindow', () => {
     expect(reasons.rows.map((r) => r.missing_reason).sort()).toEqual(['INVALID_SCHEMA', null]);
   });
 
-  it('blocks page requests once the run budget of recorded calls is exhausted', async () => {
+  it('throws when the run budget is exhausted before any real page response', async () => {
     const db = await openDbOn('trades-budget.sqlite');
     await insertRun(db, RUN_ID);
     for (let i = 0; i < MAX_RUN_ACQUISITIONS; i += 1) {
@@ -526,11 +531,12 @@ describe('fetchTradesWindow', () => {
     }
     const { client, calls } = makeClient([jsonOk(tradesPage([tradeRow(1, '2026-12-04T23:51:00Z')]))]);
 
-    const result = await fetchTradesWindow(client, db, input);
+    await expect(fetchTradesWindow(client, db, input)).rejects.toBeInstanceOf(
+      TradesBudgetExhaustedError,
+    );
 
+    // No request issued, nothing recorded, no empty-pages fabrication.
     expect(calls).toHaveLength(0);
-    expect(result.pages).toEqual([]);
-    expect(result.acquisitions).toEqual([]);
     expect(await rowCount(db, 'SELECT COUNT(*) AS n FROM acquisitions')).toBe(MAX_RUN_ACQUISITIONS);
   });
 

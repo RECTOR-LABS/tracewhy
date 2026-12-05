@@ -244,8 +244,9 @@ export const TRADES_RESPONSE_SCHEMA = z.object({
       }),
     }),
   ),
-  // Absent meta (or a null next_cursor) is the cursor-exhausted terminal form.
-  meta: z.object({ next_cursor: z.string().nullable() }).optional(),
+  // The terminal wire form is unobserved (T6): meta absent, meta present
+  // without next_cursor, and a null next_cursor are all cursor-exhausted.
+  meta: z.object({ next_cursor: z.string().nullable().optional() }).optional(),
 });
 
 export type TradesResponse = z.infer<typeof TRADES_RESPONSE_SCHEMA>;

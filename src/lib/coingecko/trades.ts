@@ -11,9 +11,12 @@
  *   coverage can never silently stand on a broken page.
  * - The §13 run budget (≤18 recorded calls per run, failed calls included) is
  *   enforced here against the persisted rows: a page request that would make
- *   call 19 is never issued, and the un-walked non-null cursor surfaces as
- *   truncation downstream. `countRunAcquisitions` is the reusable counting
- *   seam for the same budget at the run-cycle wiring.
+ *   call 19 is never issued. Blocked before any real page response, the walk
+ *   throws `TradesBudgetExhaustedError` — a non-request is never dressed up as
+ *   an empty response (`NO_TRADES_OBSERVED`); mid-walk it stops, and the
+ *   un-walked non-null cursor surfaces as truncation downstream.
+ *   `countRunAcquisitions` is the reusable counting seam for the same budget
+ *   at the run-cycle wiring.
  */
 
 import type { DbClient } from '../db/client';
@@ -56,6 +59,19 @@ export interface TradesWindowResult {
 
 const MAX_TRADE_PAGES = 2;
 
+/**
+ * The run budget was exhausted before any real page response existed. Thrown
+ * instead of returning empty pages: an empty pages list means "empty
+ * response" (§8 `NO_TRADES_OBSERVED`) downstream, and a non-request is not an
+ * empty response — it must never read as a quiet window.
+ */
+export class TradesBudgetExhaustedError extends Error {
+  constructor(runId: string) {
+    super(`run acquisition budget exhausted before the first trades page request for ${runId}`);
+    this.name = 'TradesBudgetExhaustedError';
+  }
+}
+
 function toTradeRow(row: TradesResponse['data'][number]): TradeRow {
   const attributes = row.attributes;
   return {
@@ -82,7 +98,14 @@ export async function fetchTradesWindow(
 
   for (;;) {
     const recorded = await countRunAcquisitions(db, input.runId);
-    if (recorded >= MAX_RUN_ACQUISITIONS) break;
+    if (recorded >= MAX_RUN_ACQUISITIONS) {
+      // No real page response yet: a non-request must not masquerade as an
+      // empty response, so fail closed. Mid-walk, the pages already carry a
+      // real response and the un-walked non-null cursor reads TRUNCATED
+      // downstream — stopping there stays a break.
+      if (pages.length === 0) throw new TradesBudgetExhaustedError(input.runId);
+      break;
+    }
 
     const callParams: Record<string, string | number> = {
       pool: input.pool,
