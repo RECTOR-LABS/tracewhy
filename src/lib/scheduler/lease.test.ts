@@ -341,16 +341,18 @@ describe('resumeOrRecover', () => {
       expect(Number(state.restart_recovery_count)).toBe(1);
       expect(await runCount(db)).toBe(2);
 
-      // The abandoned run no longer holds a lease, and — per §5.3's letter,
-      // unlike the takeover path — its lifecycle stays RUNNING (documented
-      // asymmetry, pending a controller call on uniform terminalization).
+      // The abandoned run is terminalized uniformly with the takeover path
+      // (controller ruling): FAILED/INTERNAL_ERROR, lease cleared,
+      // completed_at set — no phantom RUNNING row survives a recovery.
       const old = await db.execute({
-        sql: 'SELECT lifecycle, lease_owner, lease_expires_at FROM runs WHERE run_id = ?',
+        sql: 'SELECT lifecycle, terminal_failure, lease_owner, lease_expires_at, completed_at FROM runs WHERE run_id = ?',
         args: [runIdOf(original)],
       });
-      expect(old.rows[0]?.lifecycle).toBe('RUNNING');
+      expect(old.rows[0]?.lifecycle).toBe('FAILED');
+      expect(old.rows[0]?.terminal_failure).toBe('INTERNAL_ERROR');
       expect(old.rows[0]?.lease_owner).toBeNull();
       expect(old.rows[0]?.lease_expires_at).toBeNull();
+      expect(old.rows[0]?.completed_at).not.toBeNull();
     } finally {
       db.close();
     }

@@ -12,25 +12,25 @@
  * - The target lease lives on `scheduler_state` (active run, owner, expiry)
  *   and is mirrored onto the owning run row's lease columns. It prevents
  *   concurrent active runs for the single pre-registered target.
- * - Restart: a valid lease → `RESUME` the active run; an expired lease →
- *   expire it and create a clearly linked recovery attempt
- *   (`RunStage='RECOVERING'`, `RetryDisposition='RECOVER'`,
- *   `previous_run_id` set, `restart_recovery_count` incremented). The new
- *   attempt keeps the original `schedule_tick`/`scheduled_at` (same logical
- *   tick) under a derived idempotency key, so the original key stays consumed
- *   and createRun still deduplicates the tick.
+ * - Restart, in both its forms, terminalizes the abandoned run uniformly: the
+ *   `resumeOrRecover` RECOVER branch and `createRun`'s expired-lease takeover
+ *   both mark the crashed predecessor `FAILED`/`INTERNAL_ERROR` (lease
+ *   columns cleared, `completed_at` set), link the successor via
+ *   `previous_run_id`, and increment `restart_recovery_count` — no phantom
+ *   `RUNNING` row survives a recovery (§5.3, §17 runs index). RECOVER retries
+ *   the same logical tick (`RunStage='RECOVERING'`,
+ *   `RetryDisposition='RECOVER'`, derived idempotency key so the original
+ *   key stays consumed and createRun still deduplicates the tick); the
+ *   takeover starts the new tick normally (`NEW_TICK_PUBLISH`).
  * - A newer tick arriving while a foreign lease is actively held never
  *   becomes a run: it is summarized into `skipped_ticks` (never replayed as
  *   fresh analysis) and reports `BUSY_SKIPPED` with the requested tick key —
  *   `DUPLICATE_NO_PUBLISH` stays reserved for same-key retries (§5.5).
- * - An expired-lease takeover over a still-`RUNNING` active run folds §5.3's
+ * - An expired-lease takeover over a still-`RUNNING` active run folds the
  *   recovery chain into the takeover: the abandoned run is terminalized
  *   (`FAILED`/`INTERNAL_ERROR`, lease cleared), the new run links it via
  *   `previous_run_id`, `restart_recovery_count` increments — and the new tick
- *   still publishes (`NEW_TICK_PUBLISH`). Deliberate asymmetry: the
- *   `resumeOrRecover` RECOVER branch keeps §5.3's letter — predecessor lease
- *   expired/cleared, `lifecycle` left `RUNNING` — so predecessor
- *   terminalization there remains a controller call (flagged).
+ *   still publishes (`NEW_TICK_PUBLISH`).
  * - Missed older ticks are summarized, never replayed (§5.7): one
  *   `skipped_ticks` row per boundary, bounded below by
  *   `last_completed_tick`, excluding boundaries that already have a run.
@@ -174,6 +174,28 @@ function leaseHeld(expiresAt: string | null, nowMs: number): boolean {
 }
 
 /**
+ * Terminalizes an abandoned crashed run: `FAILED`/`INTERNAL_ERROR`, lease
+ * columns cleared, `completed_at` set. Both restart paths — the
+ * `resumeOrRecover` RECOVER branch and `createRun`'s expired-lease takeover —
+ * call this, so no phantom `RUNNING` row survives a recovery in the §17 runs
+ * index.
+ */
+async function terminalizeAbandonedRun(
+  tx: Transaction,
+  runId: string,
+  nowIso: string,
+): Promise<void> {
+  await tx.execute({
+    sql: `UPDATE runs
+          SET lifecycle = 'FAILED', terminal_failure = 'INTERNAL_ERROR',
+              lease_owner = NULL, lease_acquired_at = NULL, lease_expires_at = NULL,
+              completed_at = ?, updated_at = ?
+          WHERE run_id = ?`,
+    args: [nowIso, nowIso, runId],
+  });
+}
+
+/**
  * Takes the target lease on behalf of `key` unless an unexpired lease record
  * is still held (with or without an active run — standalone leases hold none).
  * An expiry that has passed is a takeover (`EXPIRED_TAKEN`). Writes
@@ -258,11 +280,9 @@ export async function acquireLease(
  * An expired-lease takeover over a still-`RUNNING` active run (crash + expiry
  * + next boundary) terminalizes the abandoned run (`FAILED`/`INTERNAL_ERROR`,
  * lease cleared), links the new run to it via `previous_run_id`, increments
- * `restart_recovery_count` — the same linkage `resumeOrRecover` builds —
- * while the new tick still publishes (`NEW_TICK_PUBLISH`). Unlike the RECOVER
- * branch, the takeover also terminalizes the predecessor; RECOVER follows
- * §5.3's letter (predecessor stays `RUNNING`, lease expired) — a documented
- * asymmetry pending a controller call on uniformity.
+ * `restart_recovery_count` — the same chain `resumeOrRecover` builds, by the
+ * shared `terminalizeAbandonedRun` helper — while the new tick still
+ * publishes (`NEW_TICK_PUBLISH`).
  */
 export async function createRun(db: DbClient, input: CreateRunInput): Promise<CreateRunResult> {
   const scheduled = new Date(input.scheduledAt);
@@ -320,14 +340,7 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
         const activeRow = active.rows[0];
         if (activeRow && String(activeRow.lifecycle) === 'RUNNING') {
           const abandonedRunId = state.active_run_id;
-          await tx.execute({
-            sql: `UPDATE runs
-                  SET lifecycle = 'FAILED', terminal_failure = 'INTERNAL_ERROR',
-                      lease_owner = NULL, lease_acquired_at = NULL, lease_expires_at = NULL,
-                      completed_at = ?, updated_at = ?
-                  WHERE run_id = ?`,
-            args: [nowIso, nowIso, abandonedRunId],
-          });
+          await terminalizeAbandonedRun(tx, abandonedRunId, nowIso);
           await tx.execute({
             sql: 'UPDATE scheduler_state SET restart_recovery_count = restart_recovery_count + 1, updated_at = ? WHERE state_id = 1',
             args: [nowIso],
@@ -428,8 +441,9 @@ export async function heartbeat(db: DbClient, runId: string, clock: Clock): Prom
 
 /**
  * The restart decision (§5.3). A valid lease on the active run → `RESUME`;
- * an expired lease → expire it and create the linked `RECOVERING` attempt;
- * no active run (or one that already reached a terminal lifecycle) → `NONE`.
+ * an expired lease → terminalize the abandoned run (uniformly with the
+ * takeover path) and create the linked `RECOVERING` attempt; no active run
+ * (or one that already reached a terminal lifecycle) → `NONE`.
  */
 export async function resumeOrRecover(db: DbClient, clock: Clock): Promise<RecoveryOutcome> {
   return withStateLock(db, () =>
@@ -468,9 +482,11 @@ export async function resumeOrRecover(db: DbClient, clock: Clock): Promise<Recov
         return { runId: String(run.run_id), action: 'RESUME' };
       }
 
-      // Expired: expire the lease on the abandoned run and create the
-      // clearly linked recovery attempt for the same logical tick.
+      // Expired: terminalize the abandoned run (uniformly with the takeover
+      // path — no phantom RUNNING row) and create the clearly linked recovery
+      // attempt for the same logical tick.
       const scheduleTick = String(run.schedule_tick);
+      const abandonedRunId = String(run.run_id);
       const priorAttempts = await tx.execute({
         sql: 'SELECT COUNT(*) AS n FROM runs WHERE schedule_tick = ?',
         args: [scheduleTick],
@@ -506,17 +522,12 @@ export async function resumeOrRecover(db: DbClient, clock: Clock): Promise<Recov
           scheduleTick,
           nowIso,
           leaseExpiresAt,
-          String(run.run_id),
+          abandonedRunId,
           nowIso,
           nowIso,
         ],
       });
-      await tx.execute({
-        sql: `UPDATE runs
-              SET lease_owner = NULL, lease_acquired_at = NULL, lease_expires_at = NULL, updated_at = ?
-              WHERE run_id = ?`,
-        args: [nowIso, String(run.run_id)],
-      });
+      await terminalizeAbandonedRun(tx, abandonedRunId, nowIso);
       await tx.execute({
         sql: `UPDATE scheduler_state
               SET active_run_id = ?, lease_owner = ?, lease_expires_at = ?,
