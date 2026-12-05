@@ -1,0 +1,22 @@
+{
+  "schema": "tracewhy.policy/v1",
+  "basis": "G0 open decision 7 (ratified 2026-12-04T18:27:28Z); FR-24; SPEC-BE §15/§19",
+  "MAX_EXCERPT_CHARS": 200,
+  "ATTRIBUTION_CG": "Data powered by CoinGecko API",
+  "ATTRIBUTION_GT": "On-chain data provided by GeckoTerminal",
+  "RAW_BODY_STORAGE": {
+    "private_only": true,
+    "retention_min_days_after_judging": 90,
+    "public_artifacts_carry": [
+      "hashes",
+      "call_metadata",
+      "excerpts_within_max_excerpt_chars",
+      "source_links"
+    ]
+  },
+  "BRAND_ASSETS": {
+    "official_unmodified_only": true,
+    "assets_directory": "public/brand/third-party/",
+    "no_endorsement_implication": true
+  }
+}
