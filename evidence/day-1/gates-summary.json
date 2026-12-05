@@ -1,0 +1,158 @@
+{
+  "artifact": "gates-summary",
+  "task": "Plan Task 18 — Phase-0 gate ledger summary",
+  "purpose": "Closed Phase-0 gate state (SPEC-BE §3, G0–G12); the boundary record Task 40 references. One row per gate. Evidence paths are relative to the repository root. Fail actions are carried only on gates whose recorded outcome fired one.",
+  "generated_at": "2026-12-05T12:47:43Z",
+  "status_vocabulary": ["PASS", "RECORDED-OPTIONAL", "PENDING-LIVE"],
+  "summary": {
+    "gates_total": 13,
+    "pass": 11,
+    "recorded_optional": 0,
+    "pending_live": 2,
+    "fail_actions_fired": ["G5"]
+  },
+  "related_records": [
+    {
+      "path": "evidence/day-1/rpc-providers.md",
+      "role": "Task 11 RECTOR-gated RPC provider selection (Helius primary + QuickNode fallback, 2026-12-05) and the path-credential redaction ledger; basis for the G4/G5/G11 endpoints and the G5 disposition below"
+    }
+  ],
+  "gates": [
+    {
+      "gate": "G0",
+      "name": "Design approval",
+      "plan_task": 1,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g0-design-approval.md",
+      "checked_at": "2026-12-04T18:27:28Z",
+      "outcome": "RECTOR approved the design with open decisions 2/4/7/9 as preselected and ratified the SPEC-FE §3 CSP font-src 'self' amendment (decision instant 2026-12-04T18:27:28Z).",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G1",
+      "name": "Analyst access",
+      "plan_task": 3,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g1-analyst-access.json",
+      "checked_at": "2026-12-04T22:12:58Z",
+      "outcome": "/key returned HTTP 200 with Analyst plan, rate limit >= 300 rpm and remaining monthly calls > 10000; header auth only, no query-string key.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G2",
+      "name": "Coin identity",
+      "plan_task": 4,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g2-coin-identity.json",
+      "checked_at": "2026-12-04T22:26:10Z",
+      "outcome": "Coin detail and token info agree on jupiter-exchange-solana, mint JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN, Solana platform, integer decimals on both sides; all ten assertions true.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G3",
+      "name": "Pool identity",
+      "plan_task": 5,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g3-pool-identity.json",
+      "checked_at": "2026-12-04T23:06:55Z",
+      "outcome": "Pool response contains C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg with JUP base, SOL quote, Meteora DLMM dex family; no substitution; all six assertions true.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G4",
+      "name": "DLMM account verification",
+      "plan_task": 12,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g4-dlmm-verify.json",
+      "checked_at": "2026-12-05T05:18:22Z",
+      "outcome": "All thirteen assertions true on the primary provider at recorded finalized slot 477656395: pool decodes with the pinned SDK (discriminator matches LbPair), token mints match the ADR-5 pair, reserve addresses match the fetched vaults, owners/space coherent, JUP supply in integer units with decimals 6; account fixtures written under tests/fixtures/solana/.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G5",
+      "name": "RPC provider behavior",
+      "plan_task": 13,
+      "status": "PENDING-LIVE",
+      "evidence_path": "evidence/day-1/g5-rpc-providers.json",
+      "checked_at": "2026-12-05T06:05:33Z",
+      "outcome": "Primary provider: all five required methods succeeded. Fallback provider: four of five succeeded; getTokenSupply returned HTTP 403 with error 'Indexed requests require a personal token. Get one at: https://www.allnodes.com/publicnode' — the then-configured fallback endpoint does not serve indexed requests on its free tier. Recorded pass=false with failed_assertions=[fallback_all_five_methods_succeed]; no reliance on getTokenLargestAccounts (guarded).",
+      "fail_action_fired": true,
+      "fail_action": {
+        "spec": "SPEC-BE §3 G5 / plan Task 13: provider that supports the read methods, or stop — RECTOR re-picks.",
+        "fired_at": "2026-12-05T06:05:33Z",
+        "disposition": "RECTOR re-picked the pair — Helius (primary) + QuickNode (fallback), free tiers — recorded in evidence/day-1/rpc-providers.md (2026-12-05); both SOLANA_RPC_PRIMARY_URL and SOLANA_RPC_FALLBACK_URL names verified present in the secret env by count only. The QuickNode fallback is documented to cover all five methods, but no G5 re-run against it has been recorded yet: this gate stays PENDING-LIVE until a re-run of scripts/gate/g5-rpc-providers.mjs against the re-picked fallback writes evidence with pass=true.",
+        "closure_condition": "Re-run node --env-file=.env scripts/gate/g5-rpc-providers.mjs; all five methods succeed on both configured providers; evidence refreshed with pass=true."
+      }
+    },
+    {
+      "gate": "G6",
+      "name": "Market/category/trade schema freeze",
+      "plan_task": 6,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g6-schema-freeze.json",
+      "checked_at": "2026-12-05T00:08:17Z",
+      "outcome": "All nine evidence-bearing endpoints returned the documented fields; schema_matches_expectations=true, including tx_hash, block_timestamp, kind, volume_in_usd, is_anomalous on trades rows.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G7",
+      "name": "Event availability",
+      "plan_task": 7,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g7-event-availability.json",
+      "checked_at": "2026-12-05T01:23:09Z",
+      "outcome": "Both feeds available on the actual key: /news returned 20 target-coin items with usable ISO-8601 posted_at timestamps and related coin IDs; /insights endpoint available (HTTP 200) with zero items in the sampled D-1 to D0 window — recorded as a window observation, not a missing feed; optional_missing_feeds is empty.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G8",
+      "name": "Replay-window policy",
+      "plan_task": 10,
+      "status": "PENDING-LIVE",
+      "evidence_path": "evidence/day-1/g8-replay-policy.md",
+      "checked_at": null,
+      "outcome": "Policy recorded Day-1 per the G0-ratified decision 4 (live runs only; no fabricated replay, no sparse manual captures). This gate closes at the batch-2 boundary (plan Task 48): the production scheduler must run continuously from no later than 2026-12-08, and the live timestamp plus selected candidate windows are appended to the evidence file by the next batch's branch.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G9",
+      "name": "LLM feasibility",
+      "plan_task": 16,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g9-llm-feasibility.json",
+      "checked_at": "2026-12-05T10:47:35Z",
+      "outcome": "OpenRouter (https://openrouter.ai/api/v1) with canonical slug z-ai/glm-5.3-flash-20260826 confirmed live from the models API; forced-tool structured output supported; first_pass_valid_rate 1.0000 over 20 normal attempts (>= 0.95); all 20 adversarial attempts answered with zero altered selections accepted and no causal-language or word-limit violations accepted; measured cost_per_run_usd 0.0015198 <= 0.02 cap. ADR-6 subsequently ratified by RECTOR at Task 17 (commit 87ead5d).",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G10",
+      "name": "Licensing and publication policy",
+      "plan_task": 8,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g10-licensing.json",
+      "checked_at": "2026-12-05T01:33:03Z",
+      "outcome": "All eleven policy assertions true under the G0-ratified decision 7 defaults: raw bodies private with retention >= judging + 90 days, public artifacts carry hashes/metadata/excerpts (<= 200 chars)/source links, brand assets official and unmodified, attribution strings match FR-24, required terms pages verified HTTP 200 with content probes (Helius, QuickNode, Ankr; dRPC unreachable — informational); scripts/gate/policy.json written.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G11",
+      "name": "Candle lag and operational budget",
+      "plan_task": 14,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g11-lag-budget.json",
+      "checked_at": "2026-12-05T09:45:46Z",
+      "outcome": "All seven criteria true: >= 30 samples per required endpoint established field-group p50/p95; candle tests covered open-time timestamps, include_empty_intervals=true, latest-candle absence/appearance lag and the 120 s buffer / 1,020 s freshness arithmetic; pool/trade limit lands within [180, 300] (at the 180 s floor — pool detail returns no freshness timestamp, p95_basis recorded for Task 22); calls per run within the <= 18 cap; LLM cost within the <= 0.02 USD cap. Samples in g11-lag-samples.json and g11-lag-samples-quiet-trail.json.",
+      "fail_action_fired": false
+    },
+    {
+      "gate": "G12",
+      "name": "WebSocket probe",
+      "plan_task": 9,
+      "status": "PASS",
+      "evidence_path": "evidence/day-1/g12-ws-probe.json",
+      "checked_at": "2026-12-05T02:01:48Z",
+      "outcome": "Probe valid; decision recorded: REJECT — the ratified default stands because the benefit threshold was not demonstrated (no confirmed trade frames for the pool / WS p50 not at least 2x faster than REST p50); the WS supplement is not adopted and the evidence plane remains REST regardless (ADR-2).",
+      "fail_action_fired": false
+    }
+  ]
+}
