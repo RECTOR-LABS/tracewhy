@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AcquisitionSchema } from '../entities';
 import { canonicalHash, rawHash } from '../canonical';
@@ -68,6 +68,9 @@ const rateLimited = (retryAfter: string): Response =>
   new Response(bytesOf({ status: 429 }), { status: 429, headers: { 'retry-after': retryAfter } });
 
 describe('createCgClient', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('records a full acquisition for a successful call', async () => {
     const payload = { data: { id: 'jupiter-exchange-solana', price_usd: '1.02' } };
     const body = bytesOf(payload);
@@ -150,20 +153,21 @@ describe('createCgClient', () => {
   });
 
   it('retries 500 and 503 exactly once with full-jitter backoff', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     for (const status of [500, 503]) {
       const { client, calls, sleeps } = makeClient([statusResponse(status), statusResponse(status)]);
       const acq = await client.request('/coins/markets');
       expect(acq.missing_reason).toBe('PROVIDER_ERROR');
       expect(acq.http_status).toBe(status);
       expect(acq.attempts).toBe(2);
-      expect(sleeps).toHaveLength(1);
-      expect(sleeps[0]).toBeGreaterThanOrEqual(0);
-      expect(sleeps[0]).toBeLessThanOrEqual(1000);
+      // round(0.5 * 1000 * 2 ** (attempts - 1)) — pins the doubling, not just bounds.
+      expect(sleeps).toEqual([500]);
       expect(calls).toHaveLength(2);
     }
   });
 
   it('backs off on the jittered exponential ladder when a 429 carries no Retry-After', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const noHeader = (): Response =>
       new Response(bytesOf({ status: 429 }), { status: 429 });
     const { client, calls, sleeps } = makeClient([noHeader(), noHeader(), noHeader()]);
@@ -173,11 +177,8 @@ describe('createCgClient', () => {
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.attempts).toBe(3);
     expect(acq.retry_after_seconds).toBeUndefined();
-    expect(sleeps).toHaveLength(2);
-    expect(sleeps[0]).toBeGreaterThanOrEqual(0);
-    expect(sleeps[0]).toBeLessThanOrEqual(1000);
-    expect(sleeps[1]).toBeGreaterThanOrEqual(0);
-    expect(sleeps[1]).toBeLessThanOrEqual(2000);
+    // round(0.5 * 1000 * 2 ** (attempts - 1)) for attempts 1 and 2 — pins the doubling.
+    expect(sleeps).toEqual([500, 1000]);
     expect(calls).toHaveLength(3);
   });
 
