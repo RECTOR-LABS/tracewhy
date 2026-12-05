@@ -54,8 +54,24 @@ export interface CgClientOptions {
   sleep?: SleepLike;
 }
 
+/** A read 2xx body: exact bytes plus the parsed form. */
+export interface CgCallBody {
+  bytes: Uint8Array;
+  parsed: unknown;
+}
+
+/**
+ * One completed call. The acquisition is the §15 record; `body` carries the
+ * raw bytes + parsed JSON for schema validation (Task 25) and content-addressed
+ * persistence — a provider failure keeps no body, so `body` is `null` there.
+ */
+export interface CgCall {
+  acquisition: Acquisition;
+  body: CgCallBody | null;
+}
+
 export interface CgClient {
-  request(path: string, params?: Record<string, string | number | boolean | null>): Promise<Acquisition>;
+  request(path: string, params?: Record<string, string | number | boolean | null>): Promise<CgCall>;
 }
 
 interface BodyRead {
@@ -215,8 +231,8 @@ export function createCgClient(options: CgClientOptions): CgClient {
       };
 
       const url = buildUrl(path, params);
-      const makeFailure = (httpStatus: number | undefined, extra: Partial<Acquisition>): Acquisition =>
-        record({ http_status: httpStatus, missing_reason: 'PROVIDER_ERROR', ...extra });
+      const makeFailure = (httpStatus: number | undefined, extra: Partial<Acquisition>): CgCall =>
+        ({ acquisition: record({ http_status: httpStatus, missing_reason: 'PROVIDER_ERROR', ...extra }), body: null });
 
       for (;;) {
         attempts += 1;
@@ -257,12 +273,15 @@ export function createCgClient(options: CgClientOptions): CgClient {
           } catch {
             return makeFailure(status, bodyHashes);
           }
-          return record({
-            http_status: status,
-            retry_after_seconds: retryAfterSeconds,
-            ...bodyHashes,
-            canonical_sha256: canonical,
-          });
+          return {
+            acquisition: record({
+              http_status: status,
+              retry_after_seconds: retryAfterSeconds,
+              ...bodyHashes,
+              canonical_sha256: canonical,
+            }),
+            body: { bytes, parsed },
+          };
         }
 
         if (status === 429) {

@@ -76,7 +76,7 @@ describe('createCgClient', () => {
     const body = bytesOf(payload);
     const { client, calls } = makeClient([jsonResponse(payload)]);
 
-    const acq = await client.request('/coins/markets', { vs_currency: 'usd' });
+    const { acquisition: acq } = await client.request('/coins/markets', { vs_currency: 'usd' });
 
     expect(acq.endpoint_template).toBe('/coins/markets');
     expect(acq.attempts).toBe(1);
@@ -104,8 +104,8 @@ describe('createCgClient', () => {
   });
 
   it('hashes canonically stable across key order while the raw hash follows the bytes', async () => {
-    const first = await makeClient([new Response(bytesOf({ zeta: 1, alpha: 2 }))]).client.request('/global');
-    const second = await makeClient([new Response(bytesOf({ alpha: 2, zeta: 1 }))]).client.request('/global');
+    const first = (await makeClient([new Response(bytesOf({ zeta: 1, alpha: 2 }))]).client.request('/global')).acquisition;
+    const second = (await makeClient([new Response(bytesOf({ alpha: 2, zeta: 1 }))]).client.request('/global')).acquisition;
     expect(first.canonical_sha256).toBe(second.canonical_sha256);
     expect(first.raw_sha256).not.toBe(second.raw_sha256);
   });
@@ -114,7 +114,7 @@ describe('createCgClient', () => {
     const payload = { data: { market_cap_change_24h_usd: 1.5 } };
     const { client, calls, sleeps } = makeClient([rateLimited('1'), jsonResponse(payload)]);
 
-    const acq = await client.request('/global');
+    const { acquisition: acq } = await client.request('/global');
 
     expect(acq.attempts).toBe(2);
     expect(acq.http_status).toBe(200);
@@ -128,7 +128,7 @@ describe('createCgClient', () => {
   it('records PROVIDER_ERROR without throwing on a sustained 429', async () => {
     const { client, calls, sleeps } = makeClient([rateLimited('1'), rateLimited('1'), rateLimited('1')]);
 
-    const acq = await client.request('/global');
+    const { acquisition: acq } = await client.request('/global');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.attempts).toBe(3);
@@ -143,7 +143,7 @@ describe('createCgClient', () => {
   it('does not retry 401 or 403', async () => {
     for (const status of [401, 403]) {
       const { client, calls, sleeps } = makeClient([statusResponse(status)]);
-      const acq = await client.request('/coins/markets');
+      const { acquisition: acq } = await client.request('/coins/markets');
       expect(acq.missing_reason).toBe('PROVIDER_ERROR');
       expect(acq.http_status).toBe(status);
       expect(acq.attempts).toBe(1);
@@ -156,7 +156,7 @@ describe('createCgClient', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     for (const status of [500, 503]) {
       const { client, calls, sleeps } = makeClient([statusResponse(status), statusResponse(status)]);
-      const acq = await client.request('/coins/markets');
+      const { acquisition: acq } = await client.request('/coins/markets');
       expect(acq.missing_reason).toBe('PROVIDER_ERROR');
       expect(acq.http_status).toBe(status);
       expect(acq.attempts).toBe(2);
@@ -172,7 +172,7 @@ describe('createCgClient', () => {
       new Response(bytesOf({ status: 429 }), { status: 429 });
     const { client, calls, sleeps } = makeClient([noHeader(), noHeader(), noHeader()]);
 
-    const acq = await client.request('/global');
+    const { acquisition: acq } = await client.request('/global');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.attempts).toBe(3);
@@ -190,7 +190,7 @@ describe('createCgClient', () => {
     const body = bytesOf([{}, deep]);
     const { client } = makeClient([new Response(body)]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.raw_sha256).toBe(rawHash(body));
@@ -201,7 +201,7 @@ describe('createCgClient', () => {
     const body = new TextEncoder().encode('<html>not json</html>');
     const { client } = makeClient([new Response(body)]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.http_status).toBe(200);
@@ -214,7 +214,7 @@ describe('createCgClient', () => {
   it('records a timeout as PROVIDER_ERROR', async () => {
     const { client } = makeClient([new DOMException('The operation was aborted due to timeout', 'TimeoutError')]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.http_status).toBeUndefined();
@@ -226,7 +226,7 @@ describe('createCgClient', () => {
     const oversized = new Uint8Array(MAX_BODY_BYTES + 1);
     const { client } = makeClient([new Response(oversized)]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.attempts).toBe(1);
@@ -243,7 +243,7 @@ describe('createCgClient', () => {
     const body = bytesOf(deep);
     const { client } = makeClient([new Response(body)]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.raw_sha256).toBe(rawHash(body));
@@ -261,7 +261,7 @@ describe('createCgClient', () => {
 
   it('never lets the API key appear in any recorded field or query string', async () => {
     const { client, calls } = makeClient([jsonResponse({ ok: 1 })]);
-    const acq = await client.request('/coins/markets', { vs_currency: 'usd' });
+    const { acquisition: acq } = await client.request('/coins/markets', { vs_currency: 'usd' });
 
     const headers = (calls[0]!.init?.headers ?? {}) as Record<string, string>;
     expect(headers['x-cg-pro-api-key']).toBe(KEY);
@@ -270,11 +270,11 @@ describe('createCgClient', () => {
     expect(JSON.stringify(acq)).not.toContain(KEY);
 
     const rejected = makeClient([new Error(`request to ${KEY} failed`)]);
-    const failed = await rejected.client.request('/coins/markets');
+    const failed = (await rejected.client.request('/coins/markets')).acquisition;
     expect(JSON.stringify(failed)).not.toContain(KEY);
 
     const paramLeak = makeClient([jsonResponse({ ok: 1 })]);
-    const leaked = await paramLeak.client.request('/coins/markets', { cursor: `page-${KEY}` });
+    const leaked = (await paramLeak.client.request('/coins/markets', { cursor: `page-${KEY}` })).acquisition;
     expect(JSON.stringify(leaked)).not.toContain(KEY);
     expect(leaked.sanitized_params.cursor).toBe('[REDACTED]');
   });
@@ -287,7 +287,7 @@ describe('createCgClient', () => {
     });
     const { client } = makeClient([new Response(stream, { status: 200 })]);
 
-    const acq = await client.request('/coins/markets');
+    const { acquisition: acq } = await client.request('/coins/markets');
 
     expect(acq.missing_reason).toBe('PROVIDER_ERROR');
     expect(acq.http_status).toBe(200);
@@ -314,7 +314,7 @@ describe('createCgClient', () => {
   it('serializes scalar params, drops nulls from the query, and keeps them in the record', async () => {
     const { client, calls } = makeClient([jsonResponse({ ok: 1 })]);
 
-    const acq = await client.request('/onchain/networks/solana/pools/pool-1/trades/range', {
+    const { acquisition: acq } = await client.request('/onchain/networks/solana/pools/pool-1/trades/range', {
       from: '2026-12-05T00:00:00Z',
       to: '2026-12-05T00:05:00Z',
       per_page: 300,
