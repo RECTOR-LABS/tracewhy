@@ -1,7 +1,7 @@
 {
   "gate": "G5",
   "name": "rpc-providers",
-  "checked_at": "2026-12-05T06:00:55.167Z",
+  "checked_at": "2026-12-05T06:05:33.350Z",
   "network": "solana",
   "commitment": "finalized",
   "target": {
@@ -35,20 +35,20 @@
       "methods": {
         "getSlot": {
           "method": "getSlot",
-          "latency_ms": 114,
+          "latency_ms": 118,
           "http_status": 200,
           "ok": true,
           "observed": {
-            "slot": 477668308
+            "slot": 477669614
           }
         },
         "getMultipleAccounts": {
           "method": "getMultipleAccounts",
-          "latency_ms": 75,
+          "latency_ms": 82,
           "http_status": 200,
           "ok": true,
           "observed": {
-            "context_slot": 477668308,
+            "context_slot": 477669615,
             "accounts_returned": 2,
             "owners": [
               "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
@@ -58,11 +58,11 @@
         },
         "getAccountInfo": {
           "method": "getAccountInfo",
-          "latency_ms": 30,
+          "latency_ms": 32,
           "http_status": 200,
           "ok": true,
           "observed": {
-            "context_slot": 477668309,
+            "context_slot": 477669615,
             "account_present": true,
             "owner": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
             "space": 904
@@ -70,7 +70,7 @@
         },
         "getTokenSupply": {
           "method": "getTokenSupply",
-          "latency_ms": 230,
+          "latency_ms": 231,
           "http_status": 200,
           "ok": true,
           "observed": {
@@ -90,19 +90,19 @@
         }
       },
       "latency_table_ms": {
-        "getSlot": 114,
-        "getMultipleAccounts": 75,
-        "getAccountInfo": 30,
-        "getTokenSupply": 230,
+        "getSlot": 118,
+        "getMultipleAccounts": 82,
+        "getAccountInfo": 32,
+        "getTokenSupply": 231,
         "getSignaturesForAddress": 99
       },
       "rate_probe": {
         "calls": 10,
         "failures": 0,
-        "elapsed_ms": 288,
-        "calls_per_second": 34.72,
-        "min_latency_ms": 26,
-        "max_latency_ms": 32
+        "elapsed_ms": 317,
+        "calls_per_second": 31.55,
+        "min_latency_ms": 29,
+        "max_latency_ms": 38
       }
     },
     {
@@ -111,11 +111,11 @@
       "methods": {
         "getSlot": {
           "method": "getSlot",
-          "latency_ms": 237,
+          "latency_ms": 267,
           "http_status": 200,
           "ok": true,
           "observed": {
-            "slot": 477668312
+            "slot": 477669618
           }
         },
         "getMultipleAccounts": {
@@ -124,7 +124,7 @@
           "http_status": 200,
           "ok": true,
           "observed": {
-            "context_slot": 477668314,
+            "context_slot": 477669619,
             "accounts_returned": 2,
             "owners": [
               "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
@@ -134,11 +134,11 @@
         },
         "getAccountInfo": {
           "method": "getAccountInfo",
-          "latency_ms": 200,
+          "latency_ms": 205,
           "http_status": 200,
           "ok": true,
           "observed": {
-            "context_slot": 477668315,
+            "context_slot": 477669619,
             "account_present": true,
             "owner": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
             "space": 904
@@ -146,14 +146,16 @@
         },
         "getTokenSupply": {
           "method": "getTokenSupply",
-          "latency_ms": 190,
+          "latency_ms": 212,
           "http_status": 403,
           "ok": false,
-          "reason": "HTTP 403"
+          "reason": "HTTP 403",
+          "error_code": -32602,
+          "error_message": "Indexed requests require a personal token. Get one at: https://www.allnodes.com/publicnode"
         },
         "getSignaturesForAddress": {
           "method": "getSignaturesForAddress",
-          "latency_ms": 191,
+          "latency_ms": 206,
           "http_status": 200,
           "ok": true,
           "observed": {
@@ -163,11 +165,11 @@
         }
       },
       "latency_table_ms": {
-        "getSlot": 237,
+        "getSlot": 267,
         "getMultipleAccounts": 248,
-        "getAccountInfo": 200,
-        "getTokenSupply": 190,
-        "getSignaturesForAddress": 191
+        "getAccountInfo": 205,
+        "getTokenSupply": 212,
+        "getSignaturesForAddress": 206
       },
       "rate_probe": {
         "skipped": true,

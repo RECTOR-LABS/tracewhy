@@ -1,9 +1,10 @@
 // G5 — RPC provider behavior gate (both providers; plan Task 13). This is a
-// live Day-1 gate step: for each configured provider — primary (Helius,
-// SOLANA_RPC_PRIMARY_URL) and fallback (QuickNode, SOLANA_RPC_FALLBACK_URL) per
-// the RECTOR ruling recorded in evidence/day-1/rpc-providers.md — the five
-// required read-only methods are called at the `finalized` commitment against
-// the pre-registered ADR-5 target accounts: getSlot, getMultipleAccounts,
+// live Day-1 gate step: for each configured provider — primary
+// (`SOLANA_RPC_PRIMARY_URL`) and fallback (`SOLANA_RPC_FALLBACK_URL`), the
+// RECTOR-selected pair recorded in evidence/day-1/rpc-providers.md (the
+// fallback endpoint's observed behavior is recorded in this gate's evidence) —
+// the five required read-only methods are called at the `finalized` commitment
+// against the pre-registered ADR-5 target accounts: getSlot, getMultipleAccounts,
 // getAccountInfo, getTokenSupply, getSignaturesForAddress (limit 10), with
 // per-method latency measured and a small sequential rate probe recorded.
 // Rates/latency are measured observations with no pass threshold; the pass
@@ -224,6 +225,20 @@ async function probeMethods(provider) {
       if (response.status !== 200) {
         row.ok = false;
         row.reason = `HTTP ${response.status}`;
+        // Provider error bodies carry the actionable reason (e.g. a plan/
+        // add-on gate). Record the JSON-RPC error code and a bounded message
+        // with the credential-bearing endpoint URL redacted — never the URL.
+        const rpcError = response.json?.error;
+        if (rpcError !== null && typeof rpcError === 'object') {
+          if (typeof rpcError.code === 'number' || typeof rpcError.code === 'string') {
+            row.error_code = rpcError.code;
+          }
+          if (typeof rpcError.message === 'string') {
+            row.error_message = rpcError.message
+              .replaceAll(provider.url, redactUrl(provider.url))
+              .slice(0, 300);
+          }
+        }
       } else if (response.json === null || typeof response.json !== 'object' || Array.isArray(response.json)) {
         row.ok = false;
         row.reason = 'non-JSON body';

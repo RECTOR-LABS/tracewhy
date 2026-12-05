@@ -56,6 +56,11 @@ function startRpcServer(responses) {
         response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, error: canned.rpcError }));
         return;
       }
+      if (canned && canned.httpError !== undefined) {
+        response.writeHead(canned.httpError.status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(canned.httpError.body));
+        return;
+      }
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: canned ?? null }));
     });
@@ -172,7 +177,18 @@ describe('g5 gate evidence contract', () => {
     const primary = await startRpcServer(VALID_RESULTS);
     const fallback = await startRpcServer({
       ...VALID_RESULTS,
-      getSignaturesForAddress: null,
+      getSignaturesForAddress: {
+        httpError: {
+          status: 403,
+          body: {
+            jsonrpc: '2.0',
+            error: {
+              code: -32602,
+              message: 'Indexed requests require a personal token. Get one at: https://example.com/get-token',
+            },
+          },
+        },
+      },
       getTokenSupply: { rpcError: { code: -32000, message: 'Method not found' } },
     });
     try {
@@ -197,8 +213,14 @@ describe('g5 gate evidence contract', () => {
       const fallbackSupply = evidence.providers[1].methods.getTokenSupply;
       expect(fallbackSupply.ok).toBe(false);
       expect(fallbackSupply.rpc_error).toMatch(/Method not found/);
+      // Non-200 responses record the provider's error code and bounded message
+      // (URL-stripped), so the evidence carries the reason, not just HTTP 403.
       const fallbackSignatures = evidence.providers[1].methods.getSignaturesForAddress;
       expect(fallbackSignatures.ok).toBe(false);
+      expect(fallbackSignatures.http_status).toBe(403);
+      expect(fallbackSignatures.reason).toBe('HTTP 403');
+      expect(fallbackSignatures.error_code).toBe(-32602);
+      expect(fallbackSignatures.error_message).toMatch(/Indexed requests require a personal token/);
       expect(evidence.providers[1].rate_probe.skipped).toBe(true);
     } finally {
       primary.server.close();
