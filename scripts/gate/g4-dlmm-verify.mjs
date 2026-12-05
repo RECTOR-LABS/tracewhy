@@ -181,12 +181,24 @@ const [poolRow, jupRow, quoteRow] = coreRows.map((row, index) =>
     row,
   ),
 );
-if (poolRow === null || jupRow === null || quoteRow === null) {
+if (
+  poolRow === null ||
+  jupRow === null ||
+  quoteRow === null ||
+  poolRow.malformed ||
+  jupRow.malformed ||
+  quoteRow.malformed
+) {
   fail('one or more core accounts are null or malformed on chain', {
     response_shape: {
       pool_null: poolRow === null,
       jup_mint_null: jupRow === null,
       quote_mint_null: quoteRow === null,
+      pool_malformed: poolRow?.malformed === true,
+      jup_mint_malformed: jupRow?.malformed === true,
+      quote_mint_malformed: quoteRow?.malformed === true,
+      malformed_row_keys:
+        [poolRow, jupRow, quoteRow].find((row) => row?.malformed === true)?.keys ?? null,
     },
   });
 }

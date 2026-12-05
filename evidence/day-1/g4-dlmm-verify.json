@@ -1,7 +1,7 @@
 {
   "gate": "G4",
   "name": "dlmm-verify",
-  "checked_at": "2026-12-05T05:07:25.874Z",
+  "checked_at": "2026-12-05T05:18:22.282Z",
   "network": "solana",
   "target": {
     "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
@@ -19,25 +19,25 @@
     {
       "method": "getSlot",
       "http_status": 200,
-      "raw_hash": "03612095b8d0a98251f36ffe275ac892ddc0d0d05669a2443d028c220e20f815"
+      "raw_hash": "2fb4a654b316e9b02bcbfe9f49f3a5f40bc1ef0c63bfff051595f2e500b177ea"
     },
     {
       "method": "getMultipleAccounts",
       "http_status": 200,
-      "raw_hash": "371250d79d8b37e8b44e70e55a327e5e2d56e88361372bf64111af10d20a618c",
-      "context_slot": 477653332
+      "raw_hash": "b65799c837faf047d5d6fc589d3a600edead8c382ff021244c13760d7c963efb",
+      "context_slot": 477656395
     },
     {
       "method": "getMultipleAccounts",
       "http_status": 200,
-      "raw_hash": "ff8101ea7b556ee7c095da4fb383b36579f6b91e3e9b366bef3e7d93f49c4895",
-      "context_slot": 477653332
+      "raw_hash": "4b59367b6b27414c06c9e96465edb0e3faa72e4025165ab6fc73e8ec69da2285",
+      "context_slot": 477656395
     },
     {
       "method": "getTokenSupply",
       "http_status": 200,
-      "raw_hash": "076fbc502fc6bfbaa8128a733fabfaf1775c466d0e52df790f38c384632b7e23",
-      "context_slot": 477653332
+      "raw_hash": "dadd8b899c0150b2301690884063ec8fab7a6472ec291b8aba3c968990b3167e",
+      "context_slot": 477656396
     }
   ],
   "assertions": {
@@ -55,7 +55,7 @@
     "jup_supply_decimals_recorded": true,
     "checks_at_recorded_slot": true
   },
-  "recorded_slot": 477653332,
+  "recorded_slot": 477656395,
   "decoded_pool": {
     "sdk": "@meteora-ag/dlmm@1.9.14",
     "decode_path": "decodeAccount(createProgram(connection), \"lbPair\", fetched bytes) — offline, read-only",
@@ -63,7 +63,7 @@
     "token_y_mint": "So11111111111111111111111111111111111111112",
     "reserve_x": "37XRwFkmrvrh57MuyHJ651qwXikmsUbcH29Uj5USWq1E",
     "reserve_y": "5rJ5PvB5MyxsyV9VSid2esNLJUykRiq9xcGxnMmoDJhh",
-    "active_id": "151",
+    "active_id": "152",
     "bin_step": 80,
     "last_updated_at": "1778751798",
     "version": 1,
@@ -78,8 +78,8 @@
     "decimals": 6
   },
   "response_context_slots": [
-    477653332,
-    477653332,
-    477653332
+    477656395,
+    477656395,
+    477656396
   ]
 }
