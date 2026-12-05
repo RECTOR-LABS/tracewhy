@@ -377,8 +377,12 @@ export function renderSentence(id: SentenceId, slots: Record<string, string>): s
   return rendered;
 }
 
-/** Resolves one plan sentence to its rendered text (shared by planner and note renderer). */
-function renderPlannedSentence(id: SentenceId, factSlotIds: readonly string[], ctx: RenderContext): string {
+/**
+ * Resolves one plan sentence to its rendered text (shared by planner, note
+ * renderer and the Task 35 narration adapter, whose sentence plans must
+ * hash exactly what the note renderer later reproduces).
+ */
+export function renderPlannedSentence(id: SentenceId, factSlotIds: readonly string[], ctx: RenderContext): string {
   const spec = SENTENCE_SPECS[id];
   if (spec === undefined) throw new Error(`unknown sentence id ${id}`);
   const cited = CITED_SLOTS[id];
