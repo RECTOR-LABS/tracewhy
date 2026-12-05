@@ -785,6 +785,23 @@ export function computeSufficiency(parts: GraphParts, hypotheses: Hypothesis[]):
 // ---------------------------------------------------------------------------
 
 /**
+ * §12.4 disclosure vehicle: the EvidenceGraph shape carries no prior slot, so
+ * a computed liquidity-prior rejection is disclosed as a missing-data record
+ * inside the hashed graph — `NOT_RETURNED` when no qualifying prior exists,
+ * `NOT_APPLICABLE` when the data exists but fails the direction or
+ * materiality guard. Emitted priors and the quiet-tick null (no computation
+ * happened) leave no record.
+ */
+function liquidityPriorDisclosure(prior: LiquidityPrior | null): MissingDataRecord | null {
+  if (prior === null || prior.status === LIQUIDITY_PRIOR_STATUS.EMITTED) return null;
+  return {
+    code: prior.status === LIQUIDITY_PRIOR_STATUS.PRIOR_UNAVAILABLE ? 'NOT_RETURNED' : 'NOT_APPLICABLE',
+    subject: 'liquidity_prior',
+    detail: prior.detail === undefined ? prior.status : `${prior.status}: ${prior.detail}`,
+  };
+}
+
+/**
  * Composes the §15 set and hashes it. The returned `graphHash` equals
  * `graphHashOf(graph)`; `graph.sufficiency.graph_hash` carries the value so
  * the published artifact is self-describing.
@@ -799,6 +816,10 @@ export function buildGraph(input: GraphInput): { graph: EvidenceGraph; graphHash
     liquidityPrior: input.liquidityPrior,
     hardFailure: deriveHardFailure(input),
   };
+  // §12.4 disclosure lands before hashing and sufficiency, so the record is
+  // inside the graph hash and disclosed in `missing_optional`.
+  const disclosure = liquidityPriorDisclosure(input.liquidityPrior);
+  if (disclosure !== null) parts.missing = [...parts.missing, disclosure];
   const hypotheses = parts.hardFailure === null ? deriveHypotheses(parts, input.config) : [];
   const sufficiency = computeSufficiency(parts, hypotheses);
   const graph: EvidenceGraph = {

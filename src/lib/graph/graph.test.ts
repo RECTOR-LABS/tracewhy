@@ -685,6 +685,43 @@ describe('buildGraph', () => {
     }
   });
 
+  it('a rejected liquidity prior is disclosed inside the graph (§12.4)', () => {
+    // The EvidenceGraph shape carries no prior slot; the §12.4 disclosures
+    // (LIQUIDITY_PRIOR_UNAVAILABLE / LIQUIDITY_DIRECTION_MISMATCH) must still
+    // be citable by the note and FE — they surface as missing-data records.
+    const input = baseInput();
+    input.liquidityPrior = computeLiquidityPrior(
+      { rawJup: '400000', jupDecimals: 6, rawSol: '5000000000', solDecimals: 9 },
+      priorReserves(),
+      CONFIG,
+      TICK,
+    );
+    const { graph } = buildGraph(input);
+    const record = graph.missing.find((missing) => missing.subject === 'liquidity_prior');
+    expect(record).toBeDefined();
+    expect(record!.code).toBe('NOT_APPLICABLE');
+    expect(record!.detail).toContain('LIQUIDITY_DIRECTION_MISMATCH');
+    expect(graph.sufficiency.missing_optional).toContainEqual(record);
+    expect(graph.sufficiency.verdict).toBe('CONTEXT_SUFFICIENT');
+    // The non-EMITTED status still suppresses the prior's observations and candidate.
+    expect(graph.observations.some((obs) => obs.subject === 'pool:reserve_ratio_change_pct')).toBe(false);
+    expect(graph.hypotheses.map((hypothesis) => hypothesis.type)).not.toContain('LIQUIDITY_CONTEXT');
+
+    input.liquidityPrior = computeLiquidityPrior(
+      { rawJup: '1000000', jupDecimals: 6, rawSol: '5000000000', solDecimals: 9 },
+      null,
+      CONFIG,
+      TICK,
+    );
+    const unavailable = buildGraph(input);
+    const unavailableRecord = unavailable.graph.missing.find((missing) => missing.subject === 'liquidity_prior');
+    expect(unavailableRecord?.code).toBe('NOT_RETURNED');
+    expect(unavailableRecord?.detail).toContain('LIQUIDITY_PRIOR_UNAVAILABLE');
+
+    // Emitted priors leave no disclosure.
+    expect(buildGraph(baseInput()).graph.missing.some((missing) => missing.subject === 'liquidity_prior')).toBe(false);
+  });
+
   it('deterministic facts and events carry stable identifiers', () => {
     const { graph } = buildGraph(baseInput());
     const ids = graph.observations.map((obs) => obs.fact_id);
