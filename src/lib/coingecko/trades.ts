@@ -1,0 +1,124 @@
+/**
+ * Trade-window fetch (Task 25, SPEC-BE §8/§13).
+ *
+ * - `fetchTradesWindow` walks the `/trades/range` cursor over
+ *   `moveStart−300s → moveEnd+300s` (§8; quiet ticks pass their own 30-minute
+ *   window) with a hard cap of two pages × 300 rows — a third page request is
+ *   never issued. `from`/`to` travel as unix seconds; `include_anomalous=true`
+ *   and `per_page=300` come pinned from the registry path.
+ * - Every page call is recorded through `recordAcquisition` (FR-03), failures
+ *   included; an `INVALID_SCHEMA` page is recorded and then re-raised so
+ *   coverage can never silently stand on a broken page.
+ * - The §13 run budget (≤18 recorded calls per run, failed calls included) is
+ *   enforced here against the persisted rows: a page request that would make
+ *   call 19 is never issued, and the un-walked non-null cursor surfaces as
+ *   truncation downstream. `countRunAcquisitions` is the reusable counting
+ *   seam for the same budget at the run-cycle wiring.
+ */
+
+import type { DbClient } from '../db/client';
+import type { Acquisition } from '../entities';
+import type { CgClient } from './client';
+import {
+  AcquisitionError,
+  MAX_RUN_ACQUISITIONS,
+  TRADES_RESPONSE_SCHEMA,
+  fetchAcquisition,
+  type CgFetch,
+  type TradesResponse,
+} from './endpoints';
+import { countRunAcquisitions, recordAcquisition } from './persist';
+
+export interface TradeRow {
+  txHash: string;
+  blockTimestampMs: number;
+  kind: string;
+  volumeInUsd: string;
+  isAnomalous: boolean;
+}
+
+export interface TradePage {
+  rows: TradeRow[];
+  nextCursor: string | null;
+}
+
+export interface TradesWindowInput {
+  runId: string;
+  pool: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface TradesWindowResult {
+  pages: TradePage[];
+  acquisitions: Acquisition[];
+}
+
+const MAX_TRADE_PAGES = 2;
+
+function toTradeRow(row: TradesResponse['data'][number]): TradeRow {
+  const attributes = row.attributes;
+  return {
+    txHash: attributes.tx_hash,
+    blockTimestampMs: Date.parse(attributes.block_timestamp),
+    kind: attributes.kind,
+    volumeInUsd: attributes.volume_in_usd,
+    isAnomalous: attributes.is_anomalous,
+  };
+}
+
+function toTradePage(parsed: TradesResponse): TradePage {
+  return { rows: parsed.data.map(toTradeRow), nextCursor: parsed.meta?.next_cursor ?? null };
+}
+
+export async function fetchTradesWindow(
+  client: CgClient,
+  db: DbClient,
+  input: TradesWindowInput,
+): Promise<TradesWindowResult> {
+  const pages: TradePage[] = [];
+  const acquisitions: Acquisition[] = [];
+  let cursor: string | undefined;
+
+  for (;;) {
+    const recorded = await countRunAcquisitions(db, input.runId);
+    if (recorded >= MAX_RUN_ACQUISITIONS) break;
+
+    const callParams: Record<string, string | number> = {
+      pool: input.pool,
+      from: Math.floor(input.startMs / 1000),
+      to: Math.floor(input.endMs / 1000),
+    };
+    if (cursor !== undefined) callParams.cursor = cursor;
+
+    let fetched: CgFetch;
+    try {
+      fetched = await fetchAcquisition(client, 'poolTrades', callParams);
+    } catch (error) {
+      if (error instanceof AcquisitionError) {
+        const acquisition = { ...error.acquisition, run_id: input.runId };
+        await recordAcquisition(db, { runId: input.runId, acquisition, rawBytes: error.rawBytes });
+        acquisitions.push(acquisition);
+      }
+      throw error;
+    }
+
+    const acquisition = { ...fetched.acquisition, run_id: input.runId };
+    if (fetched.body === null) {
+      await recordAcquisition(db, { runId: input.runId, acquisition });
+      acquisitions.push(acquisition);
+      break;
+    }
+
+    await recordAcquisition(db, { runId: input.runId, acquisition, rawBytes: fetched.body.bytes });
+    acquisitions.push(acquisition);
+
+    const page = toTradePage(TRADES_RESPONSE_SCHEMA.parse(fetched.body.parsed));
+    pages.push(page);
+
+    if (page.nextCursor === null || pages.length >= MAX_TRADE_PAGES) break;
+    cursor = page.nextCursor;
+  }
+
+  return { pages, acquisitions };
+}
