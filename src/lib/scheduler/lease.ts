@@ -17,7 +17,9 @@
  *   both mark the crashed predecessor `FAILED`/`INTERNAL_ERROR` (lease
  *   columns cleared, `completed_at` set), link the successor via
  *   `previous_run_id`, and increment `restart_recovery_count` — no phantom
- *   `RUNNING` row survives a recovery (§5.3, §17 runs index). RECOVER retries
+ *   `RUNNING` row survives a recovery (§5.3, §17 runs index). (Standalone
+ *   `acquireLease` is not a restart form: it manages only the state-row lease
+ *   record and never terminalizes or links runs.) RECOVER retries
  *   the same logical tick (`RunStage='RECOVERING'`,
  *   `RetryDisposition='RECOVER'`, derived idempotency key so the original
  *   key stays consumed and createRun still deduplicates the tick); the
@@ -241,6 +243,12 @@ async function runInTransaction<T>(db: DbClient, body: (tx: Transaction) => Prom
  * Takes the target lease without creating a run. `expirySeconds` bounds how
  * long the lease survives without a heartbeat; `heartbeatSeconds` documents
  * the refresh cadence the holder must honor (the heartbeat step applies it).
+ *
+ * This standalone takeover deliberately does **not** terminalize or link any
+ * run (it is lease acquisition, not a restart form): it manages only the
+ * state-row lease record. A predecessor left `RUNNING` under it stays
+ * reachable — `active_run_id` is untouched — so `resumeOrRecover` still owns
+ * its recovery chain.
  */
 export async function acquireLease(
   db: DbClient,
