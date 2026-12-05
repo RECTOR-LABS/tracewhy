@@ -42,26 +42,96 @@ const PUBLIC_TABLES: Record<string, true> = {
  * constants and data travels as bound parameters; this scanner is the visible
  * data-layer guard over those constants, not a hostile-SQL parser.
  *
- * String literals are stripped first (a literal may contain `--` or `/*`),
- * then comments. References are read after FROM / JOIN / INTO / UPDATE —
- * including comma-separated lists (`FROM runs, deliveries`), quoted
- * identifiers with no separating space (`FROM"artifacts"`), and excluding the
- * upsert's `DO UPDATE`.
+ * `maskSqlText` is a single pass tracking string-literal / line-comment /
+ * block-comment state, so a literal's `--` cannot open a comment and a
+ * comment's apostrophe cannot open a literal; doubled quotes stay escaped and
+ * an unterminated literal's tail stays in place (fail-closed). Masked spans
+ * keep their offsets. The walk then reads table references after
+ * FROM / JOIN / INTO / UPDATE — comma-separated lists included — skipping
+ * only a statement-level `DO UPDATE` upsert keyword: a preceding token that
+ * merely ends in "do" (e.g. the alias `tdo`) never skips a keyword.
  */
-const TABLE_KEYWORD = /(?<!do\s+)\b(?:from|into|join|update)(?![A-Za-z0-9_])/gi;
+function maskSqlText(sql: string): string {
+  const out: string[] = [];
+  let state: 'code' | 'literal' | 'line_comment' | 'block_comment' = 'code';
+  let i = 0;
+  let srcOpen = 0;
+  let outOpen = 0;
+  while (i < sql.length) {
+    const ch = sql[i]!;
+    const next = sql[i + 1];
+    if (state === 'code') {
+      if (ch === "'") {
+        state = 'literal';
+        srcOpen = i;
+        outOpen = out.length;
+        out.push(ch);
+        i += 1;
+      } else if (ch === '-' && next === '-') {
+        state = 'line_comment';
+        i += 2;
+      } else if (ch === '/' && next === '*') {
+        state = 'block_comment';
+        i += 2;
+      } else {
+        out.push(ch);
+        i += 1;
+      }
+    } else if (state === 'literal') {
+      if (ch === "'" && next === "'") {
+        out.push(' ', ' ');
+        i += 2;
+      } else if (ch === "'") {
+        state = 'code';
+        out.push(ch);
+        i += 1;
+      } else {
+        out.push(' ');
+        i += 1;
+      }
+    } else if (state === 'line_comment') {
+      if (ch === '\n' || ch === '\r') {
+        state = 'code';
+        out.push(ch);
+        i += 1;
+      } else {
+        out.push(' ');
+        i += 1;
+      }
+    } else if (ch === '*' && next === '/') {
+      state = 'code';
+      out.push('*', '/');
+      i += 2;
+    } else {
+      out.push(ch === '\n' ? '\n' : ' ');
+      i += 1;
+    }
+  }
+  if (state === 'literal') {
+    // Unterminated literal: restore the original tail so the walk still sees
+    // every keyword inside it instead of masking the rest of the statement.
+    out.length = outOpen;
+    out.push(sql.slice(srcOpen + 1));
+  }
+  return out.join('');
+}
+
+const TABLE_KEYWORD = /\b(?:from|into|join|update)(?![A-Za-z0-9_])/gi;
 const TABLE_NAME = /\s*(?:"([^"]*)"|`([^`]*)`|\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))/y;
 const COMMA = /\s*,/y;
+const PRECEDING_DO = /\bdo\s+$/i;
 
 function assertServingSql(sql: string): void {
-  const stripped = sql
-    .replace(/'(?:[^']|'')*'/g, ' ')
-    .replace(/--[^\n]*/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ');
-  for (const match of stripped.matchAll(TABLE_KEYWORD)) {
+  const masked = maskSqlText(sql);
+  for (const match of masked.matchAll(TABLE_KEYWORD)) {
+    const keyword = match[0].toLowerCase();
+    if (keyword === 'update' && PRECEDING_DO.test(masked.slice(0, match.index))) {
+      continue;
+    }
     let cursor = match.index + match[0].length;
     for (;;) {
       TABLE_NAME.lastIndex = cursor;
-      const name = TABLE_NAME.exec(stripped);
+      const name = TABLE_NAME.exec(masked);
       if (!name) break;
       const table = (name[1] ?? name[2] ?? name[3] ?? name[4])!.toLowerCase();
       if (!PUBLIC_TABLES[table]) {
@@ -70,7 +140,7 @@ function assertServingSql(sql: string): void {
         );
       }
       COMMA.lastIndex = TABLE_NAME.lastIndex;
-      if (!COMMA.exec(stripped)) break;
+      if (!COMMA.exec(masked)) break;
       cursor = COMMA.lastIndex;
     }
   }

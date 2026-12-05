@@ -149,12 +149,41 @@ describe('publicQuery', () => {
       await expect(
         publicQuery(db, "SELECT 'a--', bytes FROM artifacts"),
       ).rejects.toThrow(/allowlist/);
-      // Allowed tables in a comma list and after a literal pass.
+      // A comment apostrophe cannot open a literal: the paired-quote mis-lex
+      // must not mask away the table reference.
+      await expect(
+        publicQuery(db, "SELECT * /* note: it's big */ FROM artifacts WHERE k <> 'x'"),
+      ).rejects.toThrow(/allowlist/);
+      await expect(
+        publicQuery(db, "SELECT 1 -- don't\nFROM artifacts -- won't\n"),
+      ).rejects.toThrow(/allowlist/);
+      // Doubled quotes stay inside the literal; an early close would let the
+      // remainder swallow the table reference.
+      await expect(
+        publicQuery(db, "SELECT 'it''s', bytes FROM artifacts"),
+      ).rejects.toThrow(/allowlist/);
+      // An unterminated literal's tail stays in place (fail-closed).
+      await expect(
+        publicQuery(db, "SELECT 'foo FROM artifacts"),
+      ).rejects.toThrow(/allowlist/);
+      // A preceding token merely ending in "do" (alias `tdo`) never skips a
+      // keyword: the JOIN must still be scanned.
+      await expect(
+        publicQuery(db, 'SELECT * FROM runs tdo JOIN deliveries ON 1'),
+      ).rejects.toThrow(/allowlist/);
+      // Allowed tables in a comma list, after a literal, and behind a `tdo`
+      // alias all pass.
       const ok = await publicQuery(
         db,
         "SELECT runs.run_id FROM public_artifacts, runs WHERE runs.run_id <> 'a--b'",
       );
       expect(ok.rows).toEqual([]);
+      const joined = await publicQuery(
+        db,
+        'SELECT tdo.run_id FROM runs tdo JOIN publications' +
+          ' ON publications.published_run_id = tdo.run_id',
+      );
+      expect(joined.rows).toEqual([]);
     } finally {
       db.close();
     }
