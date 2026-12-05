@@ -66,7 +66,7 @@ function startRpcServer(responses) {
     });
   });
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, responses }));
   });
 }
 
@@ -184,16 +184,25 @@ describe('g5 gate evidence contract', () => {
             jsonrpc: '2.0',
             error: {
               code: -32602,
-              message: 'Indexed requests require a personal token. Get one at: https://example.com/get-token',
+              message: 'Indexed requests require a personal token.',
             },
           },
         },
       },
-      getTokenSupply: { rpcError: { code: -32000, message: 'Method not found' } },
     });
+    // Credential-bearing endpoint URL (query-param form — the placement the
+    // primary provider actually uses; undici rejects userinfo-form URLs): every
+    // recorded provider string that embeds it must come out redacted.
+    const fallbackUrl = `http://127.0.0.1:${fallback.port}/?apikey=supersecretvalue`;
+    fallback.responses.getTokenSupply = {
+      rpcError: { code: -32000, message: `Method not found for ${fallbackUrl}` },
+    };
+    fallback.responses.getSignaturesForAddress.httpError.body.error.message += ` Manage ${fallbackUrl}`;
     try {
       const cwd = mkdtempSync(path.join(tmpdir(), 'g5-gate-test-'));
-      const { code, stderr } = await runGate(cwd, primary.port, fallback.port);
+      const { code, stderr } = await runGate(cwd, primary.port, fallback.port, {
+        SOLANA_RPC_FALLBACK_URL: fallbackUrl,
+      });
       expect(code).toBe(1);
       expect(stderr).not.toMatch(/TypeError|UnhandledPromiseRejection/);
       expect(stderr).toMatch(/gate failed/);
@@ -222,6 +231,16 @@ describe('g5 gate evidence contract', () => {
       expect(fallbackSignatures.error_code).toBe(-32602);
       expect(fallbackSignatures.error_message).toMatch(/Indexed requests require a personal token/);
       expect(evidence.providers[1].rate_probe.skipped).toBe(true);
+
+      // Redaction invariant: provider-controlled error text never carries the
+      // endpoint credential — neither the 200-with-JSON-RPC-error string nor
+      // the non-200 message lands un-redacted anywhere in the evidence.
+      // redactUrl masks the value via URLSearchParams, which percent-encodes
+      // the [REDACTED] marker to %5BREDACTED%5D in recorded query strings.
+      const serialized = JSON.stringify(evidence);
+      expect(serialized).not.toContain('supersecretvalue');
+      expect(fallbackSupply.rpc_error).toContain('REDACTED');
+      expect(fallbackSignatures.error_message).toContain('REDACTED');
     } finally {
       primary.server.close();
       fallback.server.close();

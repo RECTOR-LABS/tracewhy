@@ -244,7 +244,12 @@ async function probeMethods(provider) {
         row.reason = 'non-JSON body';
       } else if (response.json.error !== undefined && response.json.error !== null) {
         row.ok = false;
-        row.rpc_error = JSON.stringify(response.json.error).slice(0, 300);
+        row.rpc_error = JSON.stringify(response.json.error)
+          // Provider-controlled text: the credential-bearing endpoint URL is
+          // redacted before anything is recorded (Global Constraints: RPC URLs
+          // redacted like keys at every recording point).
+          .replaceAll(provider.url, redactUrl(provider.url))
+          .slice(0, 300);
       } else {
         const { ok, observed } = probe.validate(response.json.result);
         row.ok = ok;
