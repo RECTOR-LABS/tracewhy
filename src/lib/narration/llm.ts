@@ -283,7 +283,11 @@ export function createNarrator(opts: {
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
           if (response.status !== 200) continue; // provider outage — the attempt is spent un-costed
-          payload = (await response.json()) as ChatCompletionPayload;
+          const parsed: unknown = await response.json();
+          // A 200 with a non-object body (e.g. literal `null`) is provider
+          // malfunction — outage path, never a throw out of narrate().
+          if (parsed === null || typeof parsed !== 'object') continue;
+          payload = parsed as ChatCompletionPayload;
         } catch {
           continue; // network error or timeout — outage path, attempt spent un-costed
         }

@@ -273,7 +273,13 @@ describe('narrate', () => {
         function: {
           name: string;
           parameters: {
-            properties: Record<string, { items?: { enum?: string[] }; enum?: string[] }>;
+            properties: Record<
+              string,
+              {
+                items?: { enum?: string[]; prefixItems?: Array<{ enum?: string[] }> };
+                enum?: string[];
+              }
+            >;
           };
         };
       }>;
@@ -304,12 +310,126 @@ describe('narrate', () => {
     expect(
       body.tools[0]?.function.parameters.properties.unknown_sentence_id?.enum?.length,
     ).toBeGreaterThan(0);
+    // FULL-coverage run: the two coverage-gated sentences are in the schema.
+    const sentenceEnum =
+      body.tools[0]?.function.parameters.properties.sentence_plan?.items?.prefixItems?.[0]?.enum;
+    expect(sentenceEnum).toContain('pool.activity');
+    expect(sentenceEnum).toContain('anomalous.trades');
 
     // The key travels in the Authorization header only — never the URL, never the body.
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer scripted-test-key');
     expect(String(init.body)).not.toContain('scripted-test-key');
     expect(url).not.toContain('scripted-test-key');
+  });
+
+  it('withholds FULL-coverage sentences from the tool schema without FULL coverage', async () => {
+    // QUIET_BASELINE run, CONTEXT_SUFFICIENT verdict: the verdict alone would
+    // admit pool.activity/anomalous.trades — only the coverage gate removes
+    // them. The outage step still captures the request the schema traveled in.
+    const { graph } = loadFixture('normal-018-quiet-baseline-fallback.json');
+    const { fetchImpl, requests } = fakeFetch([{ error: 'fetch failed' }]);
+    const outcome = await makeNarrator(fetchImpl).narrate(graph, graph.sufficiency);
+    expect(outcome.status).toBe('FALLBACK');
+    expect(requests).toHaveLength(2); // the exhausted script spends the second attempt un-costed
+
+    const body = JSON.parse(String(requests[0]?.init.body)) as {
+      tools: Array<{
+        function: {
+          parameters: {
+            properties: Record<string, { items?: { prefixItems?: Array<{ enum?: string[] }> } }>;
+          };
+        };
+      }>;
+    };
+    const sentenceEnum =
+      body.tools[0]?.function.parameters.properties.sentence_plan?.items?.prefixItems?.[0]?.enum;
+    expect(sentenceEnum).not.toContain('pool.activity');
+    expect(sentenceEnum).not.toContain('anomalous.trades');
+    expect(sentenceEnum).toContain('headline.quiet');
+    expect(sentenceEnum).toContain('quiet.baseline');
+  });
+
+  it('rejects a prose response without the forced tool call, then accepts the retry', async () => {
+    const { graph, selection } = loadSelection('normal-001-move-full-coverage-fallback.json');
+    const proseBody = {
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: 'Here is my narrative: the whale dump caused the move.',
+          },
+          finish_reason: 'stop',
+        },
+      ],
+      usage: NORMAL_USAGE,
+    };
+    const { fetchImpl } = fakeFetch([
+      { status: 200, body: proseBody },
+      { status: 200, body: providerSelectionBody(selection, NORMAL_USAGE) },
+    ]);
+    const outcome = await makeNarrator(fetchImpl).narrate(graph, graph.sufficiency);
+
+    expect(outcome.status).toBe('LLM_ACCEPTED');
+    expect(outcome.attempts).toHaveLength(2);
+    expect(outcome.attempts[0]?.status).toBe('REJECTED');
+    expect(outcome.attempts[0]?.violations[0]?.code).toBe('SCHEMA');
+    expect(outcome.attempts[0]?.violations[0]?.detail).toContain('prose');
+    expect(outcome.attempts[0]?.outputHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(outcome.attempts[1]?.status).toBe('ACCEPTED');
+  });
+
+  it('rejects tool arguments that are not valid JSON, then accepts the retry', async () => {
+    const { graph, selection } = loadSelection('normal-001-move-full-coverage-fallback.json');
+    const brokenJsonBody = {
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                id: 'call_scripted',
+                type: 'function',
+                function: {
+                  name: 'submit_selection',
+                  arguments: '{"hypothesis_order": [not json}',
+                },
+              },
+            ],
+          },
+          finish_reason: 'tool_calls',
+        },
+      ],
+      usage: NORMAL_USAGE,
+    };
+    const { fetchImpl } = fakeFetch([
+      { status: 200, body: brokenJsonBody },
+      { status: 200, body: providerSelectionBody(selection, NORMAL_USAGE) },
+    ]);
+    const outcome = await makeNarrator(fetchImpl).narrate(graph, graph.sufficiency);
+
+    expect(outcome.status).toBe('LLM_ACCEPTED');
+    expect(outcome.attempts).toHaveLength(2);
+    expect(outcome.attempts[0]?.status).toBe('REJECTED');
+    expect(outcome.attempts[0]?.violations[0]?.code).toBe('SCHEMA');
+    expect(outcome.attempts[0]?.violations[0]?.detail).toContain('valid JSON');
+    expect(outcome.attempts[1]?.status).toBe('ACCEPTED');
+  });
+
+  it('degrades a 200 response with a non-object body to FALLBACK instead of throwing', async () => {
+    const { graph } = loadFixture('normal-001-move-full-coverage-fallback.json');
+    const { fetchImpl, requests } = fakeFetch([
+      { status: 200, body: null },
+      { error: 'fetch failed' },
+    ]);
+    const outcome = await makeNarrator(fetchImpl).narrate(graph, graph.sufficiency);
+
+    expect(outcome.status).toBe('FALLBACK');
+    expect(outcome.attempts).toEqual([]);
+    expect(requests).toHaveLength(2);
   });
 });
 
