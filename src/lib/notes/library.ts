@@ -252,9 +252,10 @@ type CitedSlot = { key: string; match: SubjectMatch };
 /**
  * Ordered observation/hypothesis-cited slot keys per sentence. A plan's
  * `fact_slot_ids` fill exactly these keys in this order; every other slot
- * resolves from a fixed entity/enum source.
+ * resolves from a fixed entity/enum source. Exported for the Task 34
+ * validator, which checks citations against this table before rendering.
  */
-const CITED_SLOTS: Record<SentenceId, readonly CitedSlot[]> = {
+export const CITED_SLOTS: Record<SentenceId, readonly CitedSlot[]> = {
   'headline.move': [{ key: 'percent', match: { exact: ['move:cumulative_return_extended_pct'] } }],
   'headline.quiet': [],
   'headline.failure': [],
@@ -345,7 +346,8 @@ function observationBySubject(graph: EvidenceGraph, subject: string): Observatio
   return match;
 }
 
-function subjectMatches(subject: string, match: SubjectMatch): boolean {
+/** Exported for the Task 34 validator, which re-checks the same binding. */
+export function subjectMatches(subject: string, match: SubjectMatch): boolean {
   if (match.exact !== undefined && !match.exact.includes(subject)) return false;
   if (match.prefix !== undefined && !subject.startsWith(match.prefix)) return false;
   if (match.suffix !== undefined && !subject.endsWith(match.suffix)) return false;
@@ -414,7 +416,13 @@ function renderPlannedSentence(id: SentenceId, factSlotIds: readonly string[], c
   return renderSentence(id, slots);
 }
 
-function resolveFixedSlot(id: SentenceId, key: string, ctx: RenderContext): string {
+/**
+ * Resolves a non-cited slot from its fixed entity/enum source. Throwing is
+ * the internal contract (the renderer fails closed); the Task 34 validator
+ * reuses this exact source and converts throws into BAD_SLOT violations,
+ * so the two paths cannot drift.
+ */
+export function resolveFixedSlot(id: SentenceId, key: string, ctx: RenderContext): string {
   const binding = `${id}:${key}`;
   switch (binding) {
     case 'headline.move:token':
