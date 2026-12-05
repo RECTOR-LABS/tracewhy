@@ -1,17 +1,19 @@
 // G7 — event availability gate (SPEC-BE §3). This is a live Day-1 gate step:
-// its only network calls are the two header-authenticated CoinGecko reads
-// (JUP-filtered news and insights) made through the gate library, one bounded
-// call per feed with ≥ 2 s spacing. Run from the repository root:
+// its network calls are the header-authenticated CoinGecko reads (JUP-filtered
+// news and insights) made through the gate library: one bounded call per feed
+// with ≥ 2 s spacing, plus — only when /insights is available and its primary
+// window returned no items — one bounded wider-window probe to decide whether
+// the dated filter is honored. Run from the repository root:
 //   node --env-file=.env scripts/gate/g7-event-availability.mjs
 // Exit 0 either way on feed availability: news and insights are optional
 // context sources (SPEC-BE §212), so an unavailable feed is recorded as
 // optional-missing (SPEC-BE §3: "Record as optional missing feeds; keep
 // unknown handling") — never a hard failure, never a substitute for an event.
-// Exit 1 only when a feed that did return items fails the usability
-// assertions (missing or unparseable posted_at timestamps, malformed related
-// coin IDs): an available feed whose items are unusable is schema drift,
-// recorded with the received item keys like the sibling gates. The /insights
-// plan availability is recorded explicitly in every outcome. The evidence
+// Exit 1 only when an available feed's evidence fails an assertion: unusable
+// items (missing or unparseable posted_at timestamps, malformed related coin
+// IDs) or a provably ignored /insights window filter — schema drift, recorded
+// like the sibling gates. The /insights plan availability is recorded
+// explicitly in every outcome. The evidence
 // carries counts, presence booleans and posted_at extremes only — permitted
 // metadata (SPEC-BE §13: title, URL, posted_at, source, related_coin_ids
 // only), no article bodies, no article URLs. The credential is never logged
@@ -24,6 +26,9 @@ const TARGET_COIN_ID = 'jupiter-exchange-solana';
 // Off-peak spacing between the two bounded calls (§13 quota discipline).
 const ENDPOINT_SPACING_MS = 2_000;
 const FEED_PAGE_SIZE = 20;
+// Backstop for the /insights wider-window probe (D0 − 30 days … D0): wide
+// enough to separate "no insights in the day window" from "filter ignored".
+const WIDER_WINDOW_DAYS = 30;
 
 const apiKey = process.env.COINGECKO_PRO_API_KEY;
 if (!apiKey) {
@@ -52,6 +57,12 @@ const usableTimestamp = (value) =>
   typeof value === 'string' && ISO_8601_TIMESTAMP.test(value) && !Number.isNaN(Date.parse(value));
 const usableCoinIds = (value) =>
   Array.isArray(value) && value.every((id) => typeof id === 'string');
+
+// Inclusive calendar-day window check for dated filters: [from 00:00Z, to+1d).
+const withinWindow = (value, from, to) =>
+  usableTimestamp(value) &&
+  Date.parse(value) >= Date.parse(`${from}T00:00:00Z`) &&
+  Date.parse(value) < Date.parse(`${to}T00:00:00Z`) + 86_400_000;
 
 /**
  * Classifies one feed response. Both feeds document a top-level array of
@@ -103,7 +114,7 @@ function classify(status, json) {
 }
 
 /** Runs one feed end to end: one bounded call, availability, usability. */
-async function probeFeed(feedPath) {
+async function probeFeed(feedPath, window = null) {
   const result = {
     endpoint: feedPath,
     status: null,
@@ -147,10 +158,22 @@ async function probeFeed(feedPath) {
   );
   result.assertions = {
     all_items_have_posted_at: items.every((item) => typeof item?.posted_at === 'string'),
-    all_posted_at_usable_iso8601_timestamps: perItemUsable.every((ok) => ok),
+    // Each field's assertion is computed independently so a failure in one
+    // never distorts the recorded claim about the other.
+    all_posted_at_usable_iso8601_timestamps: items.every((item) =>
+      usableTimestamp(item?.posted_at),
+    ),
     all_items_have_related_coin_ids: items.every((item) => Array.isArray(item?.related_coin_ids)),
     related_coin_ids_all_strings: items.every((item) => usableCoinIds(item?.related_coin_ids)),
   };
+  // Dated-filter audit (/insights): claim filter honoring only when every
+  // timestamp is usable — otherwise the unusable-timestamp assertions already
+  // fail and an undecidable window claim must stay absent.
+  if (window && items.every((item) => usableTimestamp(item?.posted_at))) {
+    result.assertions.items_within_requested_window = items.every((item) =>
+      withinWindow(item.posted_at, window.from, window.to),
+    );
+  }
   // Posted-at extremes and the target-coin hit count are permitted metadata;
   // titles, URLs and bodies are never recorded.
   const timestamps = items
@@ -182,7 +205,65 @@ async function probeFeed(feedPath) {
 
 const news = await probeFeed(NEWS_PATH);
 await sleep(ENDPOINT_SPACING_MS);
-const insights = await probeFeed(INSIGHTS_PATH);
+const insights = await probeFeed(INSIGHTS_PATH, { from, to });
+
+// The dated /insights filter must not fail silently: when the primary window
+// returned no items, one bounded wider-window probe (D0 − 30 days … D0, after
+// the standard spacing) decides between "window genuinely empty" and "filter
+// silently ignored". Every probe outcome is recorded; an undecidable probe
+// (no items, unusable timestamps, probe unavailable) keeps unknown handling
+// and never invents a verdict.
+let widerProbe = null;
+if (insights.available && !insights.items_exist) {
+  await sleep(ENDPOINT_SPACING_MS);
+  const widerFrom = utcDate(new Date(dayStart.getTime() - WIDER_WINDOW_DAYS * 86_400_000));
+  widerProbe = {
+    endpoint: `/insights?coin_id=${TARGET_COIN_ID}&from=${widerFrom}&to=${to}&page=1&per_page=${FEED_PAGE_SIZE}`,
+    from: widerFrom,
+    to,
+    status: null,
+    item_count: 0,
+    first_posted_at: null,
+    last_posted_at: null,
+    filter_honored: null,
+    conclusion: null,
+  };
+  let json;
+  try {
+    ({ status: widerProbe.status, json } = await cgFetch(widerProbe.endpoint, { apiKey }));
+  } catch {
+    widerProbe.conclusion = 'probe_transport_failure';
+  }
+  if (widerProbe.conclusion === null) {
+    const probeUsable = widerProbe.status === 200 && Array.isArray(json);
+    if (probeUsable && json.length > 0) {
+      const stamps = json
+        .filter((item) => usableTimestamp(item?.posted_at))
+        .map((item) => Date.parse(item.posted_at));
+      widerProbe.item_count = json.length;
+      widerProbe.first_posted_at =
+        stamps.length > 0 ? new Date(Math.min(...stamps)).toISOString() : null;
+      widerProbe.last_posted_at =
+        stamps.length > 0 ? new Date(Math.max(...stamps)).toISOString() : null;
+      if (stamps.length === json.length) {
+        widerProbe.filter_honored = json.every((item) =>
+          withinWindow(item.posted_at, widerFrom, to),
+        );
+        widerProbe.conclusion = widerProbe.filter_honored
+          ? 'primary_window_genuinely_empty'
+          : 'filter_ignored';
+        insights.assertions = { insights_window_filter_honored: widerProbe.filter_honored };
+      } else {
+        widerProbe.conclusion = 'inconclusive_unusable_probe_timestamps';
+      }
+    } else if (probeUsable) {
+      widerProbe.conclusion = 'inconclusive_no_items_in_wider_window';
+    } else {
+      widerProbe.conclusion = 'probe_unavailable';
+    }
+  }
+  insights.wider_window_probe = widerProbe;
+}
 
 const optionalMissingFeeds = [news, insights]
   .filter((feed) => !feed.available)
@@ -209,17 +290,22 @@ const evidence = {
 writeEvidence('g7-event-availability', evidence);
 
 // The gate verdict: optional feeds may be missing (exit 0 either way), but an
-// available feed that returned items must carry usable timestamps and related
-// coin IDs (SPEC-BE §3 G7 pass criterion).
+// available feed must carry usable timestamps and related coin IDs on its
+// items, and /insights must honor its dated window (SPEC-BE §3 G7 pass
+// criterion) — schema drift fails the gate.
 const driftFeeds = [news, insights].filter(
   (feed) => feed.available && feed.items_exist && Object.values(feed.assertions).some((ok) => !ok),
 );
+// The wider-window probe can prove a silently ignored filter even though the
+// primary sample had no items to assert on.
+const insightsFilterRejected =
+  insights.available && insights.assertions?.insights_window_filter_honored === false;
 
-if (driftFeeds.length > 0) {
+if (driftFeeds.length > 0 || insightsFilterRejected) {
+  const driftLabels = driftFeeds.map((feed) => feed.endpoint.split('?')[0]);
+  if (insightsFilterRejected) driftLabels.push('/insights window filter');
   console.error(
-    `g7: available feeds returned unusable items (schema drift recorded): ${driftFeeds
-      .map((feed) => feed.endpoint.split('?')[0])
-      .join(', ')}`,
+    `g7: available feeds returned drift evidence (recorded): ${driftLabels.join(', ')}`,
   );
   process.exit(1);
 }
@@ -231,6 +317,7 @@ const describe = (feed, label) =>
 
 console.log(`g7: ${describe(news, '/news')}`);
 console.log(`g7: ${describe(insights, '/insights')}`);
+if (widerProbe) console.log(`g7: /insights wider-window probe: ${widerProbe.conclusion}`);
 console.log(
   'g7: event availability recorded — unavailable feeds stay optional-missing; no invented replacement events.',
 );

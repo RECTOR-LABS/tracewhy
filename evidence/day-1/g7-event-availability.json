@@ -1,7 +1,7 @@
 {
   "gate": "G7",
   "name": "event-availability",
-  "checked_at": "2026-12-05T01:16:57.124Z",
+  "checked_at": "2026-12-05T01:23:09.080Z",
   "target": {
     "coin_id": "jupiter-exchange-solana"
   },
@@ -42,9 +42,22 @@
       "available": true,
       "item_count": 0,
       "items_exist": false,
-      "assertions": null,
+      "assertions": {
+        "insights_window_filter_honored": true
+      },
       "missing": null,
-      "plan_availability": "available"
+      "plan_availability": "available",
+      "wider_window_probe": {
+        "endpoint": "/insights?coin_id=jupiter-exchange-solana&from=2026-11-05&to=2026-12-05&page=1&per_page=20",
+        "from": "2026-11-05",
+        "to": "2026-12-05",
+        "status": 200,
+        "item_count": 20,
+        "first_posted_at": "2026-11-16T10:56:02.288Z",
+        "last_posted_at": "2026-12-03T14:56:45.821Z",
+        "filter_honored": true,
+        "conclusion": "primary_window_genuinely_empty"
+      }
     }
   },
   "insights_plan_availability": "available",
