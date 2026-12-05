@@ -12,6 +12,21 @@ describe('gate lib', () => {
     expect(redacted).toContain('https://');
   });
 
+  it('masks a path-embedded credential in RPC URLs', () => {
+    // Path-keyed endpoints carry the access token as the final path segment.
+    // Built at runtime so no credential-shaped literal lands in this file.
+    const token = '0f1e2d3c'.repeat(4);
+    const redacted = redactUrl(`https://ep.solana-mainnet.quiknode.pro/${token}/`);
+    expect(redacted).not.toContain(token);
+    expect(redacted).toContain('/[REDACTED]/');
+    expect(redacted).toContain('quiknode.pro');
+  });
+
+  it('spares benign final path segments from redaction', () => {
+    expect(redactUrl('https://api.mainnet-beta.solana.com/v1/health')).toContain('/v1/health');
+    expect(redactUrl('https://cdn.example.com/runs/graph.json')).toContain('/runs/graph.json');
+  });
+
   it('writeEvidence refuses a payload containing a key-shaped string', () => {
     // Key-shaped strings are built at runtime so no secret-shaped literal lands in this file.
     const jwt = 'eyJ' + 'b'.repeat(24);

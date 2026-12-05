@@ -37,6 +37,12 @@ export function keyLikeLabel(text) {
 // Query parameter names whose values count as credentials in RPC URLs.
 const CREDENTIAL_PARAM_PATTERN = /(api[_-]?key|key|token|secret|password|credential|signature)/i;
 
+// Path-keyed RPC endpoints embed the credential as the final path segment
+// (QuickNode-style /<token>/, Ankr-style /<network>/<key>/). Token shape:
+// 16+ URL-safe characters with no dot, so version segments (/v1) and file
+// names (graph.json) are never masked.
+const PATH_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,}$/;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** SHA-256 over exact bytes, hex-encoded. The raw-hash helper gates G4/G5/G11 record. */
@@ -120,7 +126,8 @@ export function writeEvidence(name, data) {
 
 /**
  * Strips credentials from an RPC URL: userinfo is replaced with a redacted
- * marker and values of credential-shaped query parameters are masked. The URL
+ * marker, values of credential-shaped query parameters are masked, and a
+ * token-shaped final path segment (path-keyed endpoints) is masked. The URL
  * stays a valid URL pointing at the same host for debugging.
  */
 export function redactUrl(url) {
@@ -131,6 +138,15 @@ export function redactUrl(url) {
   }
   for (const [param] of new URLSearchParams(parsed.search)) {
     if (CREDENTIAL_PARAM_PATTERN.test(param)) parsed.searchParams.set(param, '[REDACTED]');
+  }
+  const segments = parsed.pathname.split('/');
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    if (segments[i] === '') continue;
+    if (PATH_TOKEN_PATTERN.test(segments[i])) {
+      segments[i] = '[REDACTED]';
+      parsed.pathname = segments.join('/');
+    }
+    break;
   }
   return parsed.toString();
 }
