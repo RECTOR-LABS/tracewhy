@@ -21,7 +21,13 @@
  *   and createRun still deduplicates the tick.
  * - A newer tick arriving while a foreign lease is actively held never
  *   becomes a run: it is summarized into `skipped_ticks` (never replayed as
- *   fresh analysis) and the invocation publishes nothing.
+ *   fresh analysis) and reports `BUSY_SKIPPED` with the requested tick key —
+ *   `DUPLICATE_NO_PUBLISH` stays reserved for same-key retries (§5.5).
+ * - An expired-lease takeover over a still-`RUNNING` active run folds §5.3's
+ *   recovery chain into the takeover: the abandoned run is terminalized
+ *   (`FAILED`/`INTERNAL_ERROR`, lease cleared), the new run links it via
+ *   `previous_run_id`, `restart_recovery_count` increments — and the new tick
+ *   still publishes (`NEW_TICK_PUBLISH`).
  * - Missed older ticks are summarized, never replayed (§5.7): one
  *   `skipped_ticks` row per boundary, bounded below by
  *   `last_completed_tick`, excluding boundaries that already have a run.
@@ -76,10 +82,18 @@ export interface CreateRunInput {
   clock: Clock;
 }
 
-export interface CreateRunResult {
-  runId: string;
-  disposition: 'NEW_TICK_PUBLISH' | 'DUPLICATE_NO_PUBLISH';
-}
+/**
+ * Module-level createRun result (not a §6 `RetryDisposition`: a busy skip
+ * writes no run row, so there is nothing for the run-row enum to describe).
+ * - `NEW_TICK_PUBLISH` / `DUPLICATE_NO_PUBLISH` carry the run's id.
+ * - `BUSY_SKIPPED` carries the *requested* tick key: a newer tick arrived
+ *   while another tick's run held an unexpired lease, so this invocation
+ *   publishes nothing and never exposes another run's identity.
+ */
+export type CreateRunResult =
+  | { disposition: 'NEW_TICK_PUBLISH'; runId: string }
+  | { disposition: 'DUPLICATE_NO_PUBLISH'; runId: string }
+  | { disposition: 'BUSY_SKIPPED'; tickKey: string };
 
 export interface RecoveryOutcome {
   runId?: string;
@@ -231,12 +245,18 @@ export async function acquireLease(
  * A retry is any run already claiming the tick: the original run (same
  * idempotency key) or a recovery attempt of it (same `schedule_tick`; the
  * latest attempt wins). Retries return the existing run as
- * `DUPLICATE_NO_PUBLISH` and count the suppression.
+ * `DUPLICATE_NO_PUBLISH` and count the suppression — §5.5 reserves that
+ * disposition for same-key retries alone.
  *
  * A newer tick arriving under a foreign, unexpired lease is summarized into
- * `skipped_ticks` (it never becomes a run) and reports
- * `DUPLICATE_NO_PUBLISH` with the active run's id: this invocation publishes
- * nothing.
+ * `skipped_ticks` (it never becomes a run) and reports `BUSY_SKIPPED` with
+ * the requested tick key; this invocation publishes nothing.
+ *
+ * An expired-lease takeover over a still-`RUNNING` active run (crash + expiry
+ * + next boundary) terminalizes the abandoned run (`FAILED`/`INTERNAL_ERROR`,
+ * lease cleared), links the new run to it via `previous_run_id`, increments
+ * `restart_recovery_count` — the same chain `resumeOrRecover` builds — while
+ * the new tick still publishes (`NEW_TICK_PUBLISH`).
  */
 export async function createRun(db: DbClient, input: CreateRunInput): Promise<CreateRunResult> {
   const scheduled = new Date(input.scheduledAt);
@@ -273,16 +293,41 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
       const lease = await takeLease(tx, state, input.tickKey, now, expirySeconds);
       if (!lease.acquired) {
         // The active run (from an earlier tick) still holds the target: this
-        // invocation must not publish. Summarize the tick and yield the
-        // active run; the next invocation's recovery path owns the chain.
-        if (state.active_run_id === null) {
-          throw new Error('createRun: active lease without an active run');
-        }
+        // invocation must not publish. Summarize the tick; the next
+        // invocation's recovery path owns the chain.
         await tx.execute({
           sql: 'INSERT OR IGNORE INTO skipped_ticks (tick_key, scheduled_at, recorded_at) VALUES (?, ?, ?)',
           args: [input.tickKey, input.scheduledAt, nowIso],
         });
-        return { runId: state.active_run_id, disposition: 'DUPLICATE_NO_PUBLISH' };
+        return { disposition: 'BUSY_SKIPPED', tickKey: input.tickKey };
+      }
+
+      // EXPIRED_TAKEN over a still-RUNNING active run: the crashed run is
+      // terminalized honestly and the new run joins its recovery chain
+      // (§5.3), while the new tick itself still publishes.
+      let previousRunId: string | null = null;
+      if (lease.reason === 'EXPIRED_TAKEN' && state.active_run_id !== null) {
+        const active = await tx.execute({
+          sql: 'SELECT lifecycle FROM runs WHERE run_id = ?',
+          args: [state.active_run_id],
+        });
+        const activeRow = active.rows[0];
+        if (activeRow && String(activeRow.lifecycle) === 'RUNNING') {
+          const abandonedRunId = state.active_run_id;
+          await tx.execute({
+            sql: `UPDATE runs
+                  SET lifecycle = 'FAILED', terminal_failure = 'INTERNAL_ERROR',
+                      lease_owner = NULL, lease_acquired_at = NULL, lease_expires_at = NULL,
+                      completed_at = ?, updated_at = ?
+                  WHERE run_id = ?`,
+            args: [nowIso, nowIso, abandonedRunId],
+          });
+          await tx.execute({
+            sql: 'UPDATE scheduler_state SET restart_recovery_count = restart_recovery_count + 1, updated_at = ? WHERE state_id = 1',
+            args: [nowIso],
+          });
+          previousRunId = abandonedRunId;
+        }
       }
 
       const runId = randomUUID();
@@ -294,10 +339,11 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
                 stage, lifecycle, retry_disposition,
                 stage_timestamps, started_at,
                 lease_owner, lease_acquired_at, lease_expires_at,
+                previous_run_id,
                 created_at, updated_at
               )
               VALUES (?, ?, ?, 'SCHEDULED', ?, ?, 'LIVE', ?, 'TRIGGERED', 'RUNNING', 'NEW_TICK_PUBLISH',
-                      ?, ?, ?, ?, ?, ?, ?)`,
+                      ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           runId,
           input.tickKey,
@@ -310,6 +356,7 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
           input.tickKey,
           nowIso,
           leaseExpiresAt,
+          previousRunId,
           nowIso,
           nowIso,
         ],

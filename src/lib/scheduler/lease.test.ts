@@ -15,6 +15,7 @@ import {
   markMissedTicks,
   resumeOrRecover,
 } from './lease';
+import type { CreateRunResult } from './lease';
 
 let dir: string;
 
@@ -73,6 +74,11 @@ function createRunInput(tickKey: string, scheduledAt: string, clock: FakeClock) 
   return { tickKey, scheduledAt, profile: 'production' as const, clock };
 }
 
+/** Narrows a createRun result to its run id ('' for the busy-skip arm). */
+function runIdOf(outcome: CreateRunResult): string {
+  return 'runId' in outcome ? outcome.runId : '';
+}
+
 describe('createRun', () => {
   it('creates a TRIGGERED LIVE run carrying the lease and the tick identity', async () => {
     const db = await openDbOn('shape.db');
@@ -84,7 +90,7 @@ describe('createRun', () => {
 
       const rs = await db.execute({
         sql: 'SELECT * FROM runs WHERE run_id = ?',
-        args: [created.runId],
+        args: [runIdOf(created)],
       });
       const row = rs.rows[0];
       if (!row) throw new Error('run row missing');
@@ -106,7 +112,7 @@ describe('createRun', () => {
       expect(row.previous_run_id).toBeNull();
 
       const state = await schedulerState(db);
-      expect(state.active_run_id).toBe(created.runId);
+      expect(state.active_run_id).toBe(runIdOf(created));
       expect(state.lease_owner).toBe(key);
       expect(state.lease_expires_at).toBe(instantAt(15));
       expect(String(state.next_due_tick)).toBe(
@@ -127,13 +133,12 @@ describe('createRun', () => {
 
       clock.advance(30);
       const second = await createRun(db, createRunInput(key, instantAt(0), clock));
-      expect(second.disposition).toBe('DUPLICATE_NO_PUBLISH');
-      expect(second.runId).toBe(first.runId);
+      expect(second).toEqual({ disposition: 'DUPLICATE_NO_PUBLISH', runId: runIdOf(first) });
       expect(await runCount(db)).toBe(1);
       expect(Number((await schedulerState(db)).duplicate_suppressed_count)).toBe(1);
 
       const third = await createRun(db, createRunInput(key, instantAt(0), clock));
-      expect(third.runId).toBe(first.runId);
+      expect(third).toEqual({ disposition: 'DUPLICATE_NO_PUBLISH', runId: runIdOf(first) });
       expect(Number((await schedulerState(db)).duplicate_suppressed_count)).toBe(2);
     } finally {
       db.close();
@@ -150,7 +155,8 @@ describe('createRun', () => {
         'DUPLICATE_NO_PUBLISH',
         'NEW_TICK_PUBLISH',
       ]);
-      expect(outcomes[0]?.runId).toBe(outcomes[1]?.runId);
+      const runIds = outcomes.map((outcome) => ('runId' in outcome ? outcome.runId : ''));
+      expect(runIds[0]).toBe(runIds[1]);
       expect(await runCount(db)).toBe(1);
     } finally {
       db.close();
@@ -161,18 +167,17 @@ describe('createRun', () => {
     const db = await openDbOn('busy.db');
     try {
       const clock = clockAt();
-      const active = await createRun(
-        db,
-        createRunInput(tickKey(instantAt(0)), instantAt(0), clock),
-      );
+      await createRun(db, createRunInput(tickKey(instantAt(0)), instantAt(0), clock));
 
       clock.advance(60); // the lease still has 840 s left
       const blocked = await createRun(
         db,
         createRunInput(tickKey(instantAt(15)), instantAt(15), clock),
       );
-      expect(blocked.disposition).toBe('DUPLICATE_NO_PUBLISH');
-      expect(blocked.runId).toBe(active.runId);
+      expect(blocked).toEqual({
+        disposition: 'BUSY_SKIPPED',
+        tickKey: tickKey(instantAt(15)),
+      });
       expect(await runCount(db)).toBe(1);
 
       const rs = await db.execute('SELECT tick_key, scheduled_at FROM skipped_ticks');
@@ -191,6 +196,14 @@ describe('createRun', () => {
       expect(await runCount(db)).toBe(2);
       const after = await db.execute('SELECT tick_key FROM skipped_ticks');
       expect(after.rows).toHaveLength(0);
+
+      // The retry's takeover terminalized the crashed :00 run (ruling: fold
+      // the §5.3 chain into the takeover).
+      const abandoned = await db.execute({
+        sql: "SELECT lifecycle FROM runs WHERE schedule_tick = ? AND lifecycle = 'FAILED'",
+        args: [tickKey(instantAt(0))],
+      });
+      expect(abandoned.rows).toHaveLength(1);
     } finally {
       db.close();
     }
@@ -208,9 +221,59 @@ describe('createRun', () => {
 
       clock.advance(30);
       const retry = await createRun(db, createRunInput(key, instantAt(0), clock));
-      expect(retry.disposition).toBe('DUPLICATE_NO_PUBLISH');
-      expect(retry.runId).toBe(recovered.runId);
+      expect(retry).toEqual({ disposition: 'DUPLICATE_NO_PUBLISH', runId: recovered.runId });
       expect(await runCount(db)).toBe(2); // original + recovery, no third run
+    } finally {
+      db.close();
+    }
+  });
+
+  it('terminalizes an abandoned crashed run when a new tick takes over the expired lease', async () => {
+    const db = await openDbOn('takeover.db');
+    try {
+      const clock = clockAt();
+      const crashed = await createRun(
+        db,
+        createRunInput(tickKey(instantAt(0)), instantAt(0), clock),
+      );
+      // Crash + expiry: the run never completes, its lease lapses at t=900.
+      clock.advance(901);
+
+      const next = await createRun(
+        db,
+        createRunInput(tickKey(instantAt(15)), instantAt(15), clock),
+      );
+      expect(next.disposition).toBe('NEW_TICK_PUBLISH'); // the new tick still publishes
+      const nextRunId = next.disposition === 'NEW_TICK_PUBLISH' ? next.runId : '';
+
+      // The new run links the abandoned run (§5.3 chain, folded into the takeover).
+      const linked = await db.execute({
+        sql: 'SELECT previous_run_id FROM runs WHERE run_id = ?',
+        args: [nextRunId],
+      });
+      expect(linked.rows[0]?.previous_run_id).toBe(runIdOf(crashed));
+
+      // The abandoned run is terminalized honestly, no phantom RUNNING.
+      const abandoned = await db.execute({
+        sql: 'SELECT lifecycle, terminal_failure, lease_owner, lease_expires_at, completed_at FROM runs WHERE run_id = ?',
+        args: [runIdOf(crashed)],
+      });
+      const row = abandoned.rows[0];
+      if (!row) throw new Error('abandoned run row missing');
+      expect(row.lifecycle).toBe('FAILED');
+      expect(row.terminal_failure).toBe('INTERNAL_ERROR');
+      expect(row.lease_owner).toBeNull();
+      expect(row.lease_expires_at).toBeNull();
+      expect(row.completed_at).not.toBeNull();
+
+      const state = await schedulerState(db);
+      expect(state.active_run_id).toBe(nextRunId);
+      expect(Number(state.restart_recovery_count)).toBe(1);
+
+      const running = await db.execute(
+        "SELECT COUNT(*) AS n FROM runs WHERE lifecycle = 'RUNNING'",
+      );
+      expect(Number(running.rows[0]?.n)).toBe(1); // only the new run
     } finally {
       db.close();
     }
@@ -255,7 +318,7 @@ describe('resumeOrRecover', () => {
       const outcome = await resumeOrRecover(db, clock);
       expect(outcome.action).toBe('RECOVER');
       expect(outcome.runId).toBeDefined();
-      expect(outcome.runId).not.toBe(original.runId);
+      expect(outcome.runId).not.toBe(runIdOf(original));
 
       const rs = await db.execute({
         sql: 'SELECT stage, lifecycle, retry_disposition, previous_run_id, idempotency_key, scheduled_at, lease_expires_at FROM runs WHERE run_id = ?',
@@ -266,7 +329,7 @@ describe('resumeOrRecover', () => {
       expect(row.stage).toBe('RECOVERING');
       expect(row.lifecycle).toBe('RUNNING');
       expect(row.retry_disposition).toBe('RECOVER');
-      expect(row.previous_run_id).toBe(original.runId);
+      expect(row.previous_run_id).toBe(runIdOf(original));
       expect(row.scheduled_at).toBe(instantAt(0)); // same tick, linked recovery
       expect(String(row.idempotency_key)).not.toBe(tickKey(instantAt(0))); // original key stays consumed
       expect(row.lease_expires_at).toBe(
@@ -281,7 +344,7 @@ describe('resumeOrRecover', () => {
       // The abandoned run no longer holds a lease.
       const old = await db.execute({
         sql: 'SELECT lease_owner, lease_expires_at FROM runs WHERE run_id = ?',
-        args: [original.runId],
+        args: [runIdOf(original)],
       });
       expect(old.rows[0]?.lease_owner).toBeNull();
       expect(old.rows[0]?.lease_expires_at).toBeNull();
@@ -299,7 +362,7 @@ describe('resumeOrRecover', () => {
         createRunInput(tickKey(instantAt(0)), instantAt(0), clock),
       );
       await expect(resumeOrRecover(db, clock)).resolves.toEqual({
-        runId: created.runId,
+        runId: runIdOf(created),
         action: 'RESUME',
       });
       expect(await runCount(db)).toBe(1);
@@ -318,17 +381,17 @@ describe('resumeOrRecover', () => {
       );
 
       clock.advance(250);
-      await heartbeat(db, created.runId, clock); // lease now valid until t=550
+      await heartbeat(db, runIdOf(created), clock); // lease now valid until t=550
       clock.advance(290); // t=540: inside the heartbeated window
       await expect(resumeOrRecover(db, clock)).resolves.toEqual({
-        runId: created.runId,
+        runId: runIdOf(created),
         action: 'RESUME',
       });
 
       clock.advance(11); // t=551: past the heartbeated expiry
       const outcome = await resumeOrRecover(db, clock);
       expect(outcome.action).toBe('RECOVER');
-      expect(outcome.runId).not.toBe(created.runId);
+      expect(outcome.runId).not.toBe(runIdOf(created));
     } finally {
       db.close();
     }
@@ -344,7 +407,7 @@ describe('resumeOrRecover', () => {
       );
       await db.execute({
         sql: "UPDATE runs SET lifecycle = 'SUCCEEDED' WHERE run_id = ?",
-        args: [created.runId],
+        args: [runIdOf(created)],
       });
       await expect(resumeOrRecover(db, clock)).resolves.toEqual({ action: 'NONE' });
       expect((await schedulerState(db)).active_run_id).toBeNull();
@@ -376,7 +439,7 @@ describe('markMissedTicks', () => {
       // later task): the tick at START completed, nothing ran afterwards.
       await db.execute({
         sql: "UPDATE runs SET lifecycle = 'SUCCEEDED', stage = 'COMPLETED' WHERE run_id = ?",
-        args: [created.runId],
+        args: [runIdOf(created)],
       });
       await db.execute({
         sql: 'UPDATE scheduler_state SET active_run_id = NULL, lease_owner = NULL, lease_expires_at = NULL, last_completed_tick = ? WHERE state_id = 1',
@@ -415,7 +478,7 @@ describe('markMissedTicks', () => {
       );
       await db.execute({
         sql: "UPDATE runs SET lifecycle = 'SUCCEEDED', stage = 'COMPLETED' WHERE run_id = ?",
-        args: [completed.runId],
+        args: [runIdOf(completed)],
       });
       await db.execute({
         sql: 'UPDATE scheduler_state SET active_run_id = NULL, lease_owner = NULL, lease_expires_at = NULL, last_completed_tick = ? WHERE state_id = 1',
@@ -465,7 +528,7 @@ describe('markMissedTicks', () => {
       );
       await db.execute({
         sql: "UPDATE runs SET lifecycle = 'SUCCEEDED', stage = 'COMPLETED' WHERE run_id = ?",
-        args: [created.runId],
+        args: [runIdOf(created)],
       });
       // Format drift in a future completion writer must not silently disable
       // SKIP_MISSED summarization (§5.7).
