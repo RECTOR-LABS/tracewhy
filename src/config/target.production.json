@@ -1,0 +1,53 @@
+{
+  "config_id": "tracewhy:v1:jup",
+  "coin_id": "jupiter-exchange-solana",
+  "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  "network": "solana",
+  "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+  "expected_owners": {
+    "pool_program": "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+    "mint_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+  },
+  "dex_family": "meteora_dlmm",
+  "schedule": {
+    "cadence_minutes": 15,
+    "anchor": ":00/:15/:30/:45 UTC",
+    "profile": "production"
+  },
+  "move_thresholds": {
+    "acute_pct": "3",
+    "large_pct": "8"
+  },
+  "finality_buffer_seconds": 120,
+  "freshness_limits": {
+    "market_24h": 900,
+    "pool_trade": {
+      "floor": 180,
+      "cap": 300,
+      "p95_seconds": 0,
+      "mode": "p95_plus_60"
+    },
+    "candle_last_close": 1020,
+    "rpc": 120
+  },
+  "candle_coverage_policy": {
+    "search_window_hours": 24,
+    "max_return_intervals": 96,
+    "required_eligible_closes": 97,
+    "request_limit": 99,
+    "aggregate_minutes": 15,
+    "include_empty_intervals": true
+  },
+  "trade_window_policy": {
+    "pad_seconds": 300,
+    "include_anomalous": true,
+    "max_pages": 2,
+    "page_size": 300,
+    "quiet_baseline_minutes": 30
+  },
+  "liquidity_prior_policy": {
+    "prior_window_seconds": 3600,
+    "material_change_pct": "5"
+  },
+  "registered_at": "2026-12-04T00:00:00Z"
+}

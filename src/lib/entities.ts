@@ -16,7 +16,7 @@
 import { z } from 'zod';
 
 /** §15: hashes are lowercase hex SHA-256 digests. */
-const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, 'lowercase sha256 hex');
+export const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, 'lowercase sha256 hex');
 
 // ---------------------------------------------------------------------------
 // Independent status enums (§6, §15 RunStage, §17 DeliveryStatus projection)
