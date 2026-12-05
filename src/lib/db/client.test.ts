@@ -136,6 +136,25 @@ describe('publicQuery', () => {
       await expect(
         publicQuery(db, 'SELECT bytes FROM artifacts'),
       ).rejects.toThrow(/allowlist/);
+      // Comma-separated lists capture every listed table.
+      await expect(
+        publicQuery(db, 'SELECT bytes FROM runs, deliveries'),
+      ).rejects.toThrow(/allowlist/);
+      // A quoted identifier needs no space after the keyword.
+      await expect(
+        publicQuery(db, 'SELECT bytes FROM"artifacts"'),
+      ).rejects.toThrow(/allowlist/);
+      // String literals are stripped before comments, so a literal may
+      // safely carry "--" without eating the real table reference.
+      await expect(
+        publicQuery(db, "SELECT 'a--', bytes FROM artifacts"),
+      ).rejects.toThrow(/allowlist/);
+      // Allowed tables in a comma list and after a literal pass.
+      const ok = await publicQuery(
+        db,
+        "SELECT runs.run_id FROM public_artifacts, runs WHERE runs.run_id <> 'a--b'",
+      );
+      expect(ok.rows).toEqual([]);
     } finally {
       db.close();
     }

@@ -38,25 +38,40 @@ const PUBLIC_TABLES: Record<string, true> = {
 };
 
 /**
- * Table references following FROM / JOIN / INTO / UPDATE (the `DO UPDATE` of an
- * upsert is excluded). Statements are code-authored constants and values travel
- * as bound parameters, so string literals never carry table names; the scanner
- * still strips comments and string literals before matching.
+ * Statement-level allowlist assertion. Serving statements are code-authored
+ * constants and data travels as bound parameters; this scanner is the visible
+ * data-layer guard over those constants, not a hostile-SQL parser.
+ *
+ * String literals are stripped first (a literal may contain `--` or `/*`),
+ * then comments. References are read after FROM / JOIN / INTO / UPDATE —
+ * including comma-separated lists (`FROM runs, deliveries`), quoted
+ * identifiers with no separating space (`FROM"artifacts"`), and excluding the
+ * upsert's `DO UPDATE`.
  */
-const TABLE_REFERENCE =
-  /(?<!do\s+)\b(?:from|into|join|update)\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([A-Za-z_][A-Za-z0-9_]*))/gi;
+const TABLE_KEYWORD = /(?<!do\s+)\b(?:from|into|join|update)(?![A-Za-z0-9_])/gi;
+const TABLE_NAME = /\s*(?:"([^"]*)"|`([^`]*)`|\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))/y;
+const COMMA = /\s*,/y;
 
 function assertServingSql(sql: string): void {
   const stripped = sql
+    .replace(/'(?:[^']|'')*'/g, ' ')
     .replace(/--[^\n]*/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/'(?:[^']|'')*'/g, ' ');
-  for (const match of stripped.matchAll(TABLE_REFERENCE)) {
-    const name = (match[1] ?? match[2] ?? match[3] ?? match[4])!.toLowerCase();
-    if (!PUBLIC_TABLES[name]) {
-      throw new Error(
-        `publicQuery refuses statements referencing table "${name}" outside the serving allowlist`,
-      );
+    .replace(/\/\*[\s\S]*?\*\//g, ' ');
+  for (const match of stripped.matchAll(TABLE_KEYWORD)) {
+    let cursor = match.index + match[0].length;
+    for (;;) {
+      TABLE_NAME.lastIndex = cursor;
+      const name = TABLE_NAME.exec(stripped);
+      if (!name) break;
+      const table = (name[1] ?? name[2] ?? name[3] ?? name[4])!.toLowerCase();
+      if (!PUBLIC_TABLES[table]) {
+        throw new Error(
+          `publicQuery refuses statements referencing table "${table}" outside the serving allowlist`,
+        );
+      }
+      COMMA.lastIndex = TABLE_NAME.lastIndex;
+      if (!COMMA.exec(stripped)) break;
+      cursor = COMMA.lastIndex;
     }
   }
 }
