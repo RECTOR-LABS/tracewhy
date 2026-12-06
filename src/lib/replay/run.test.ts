@@ -239,6 +239,30 @@ function ohlcvRows(): Array<[number, number | null, number | null, number | null
   return list;
 }
 
+function flatOhlcvRows(): Array<[number, number | null, number | null, number | null, number | null, number | null]> {
+  const closeBaseSec = Math.floor(TICK_MS / 1000);
+  const list: Array<[number, number | null, number | null, number | null, number | null, number | null]> = [];
+  for (let j = 97; j >= 0; j--) {
+    const openSec = closeBaseSec - 2 * STEP_S - j * STEP_S;
+    list.push([openSec, 1, 1, 1, 1.0, j % 10 === 0 ? 0 : 100]);
+  }
+  list.push([closeBaseSec - STEP_S, 1, 1, 1, 1.0, 100]);
+  return list;
+}
+
+const QUIET_TRADES_OK = {
+  data: [tradeWire(9, '2026-12-06T12:00:00Z', { volume: '120.5' })],
+  meta: { next_cursor: null },
+};
+
+const THIN_POOL_DETAIL_OK = {
+  data: {
+    id: `solana_${POOL}`,
+    type: 'pool',
+    attributes: { ...POOL_DETAIL_OK.data.attributes, reserve_in_usd: '5000.00' },
+  },
+};
+
 function tradeWire(
   index: number,
   timestamp: string,
@@ -277,7 +301,9 @@ const MOVE_TRADES_OK = {
   meta: { next_cursor: null },
 };
 
-function cgScript(): Array<{ path: string; status?: number; body?: unknown }> {
+function cgScript(
+  options: { ohlcv?: Array<[number, number | null, number | null, number | null, number | null, number | null]>; trades?: unknown } = {},
+): Array<{ path: string; status?: number; body?: unknown }> {
   const substituted = (template: string, address: string): string =>
     template.replace('{mint}', address).replace('{pool}', address);
   const tradesPath = cgPath(substituted('/onchain/networks/solana/pools/{pool}/trades/range?include_anomalous=true&per_page=300', POOL), {
@@ -294,9 +320,9 @@ function cgScript(): Array<{ path: string; status?: number; body?: unknown }> {
     { path: cgPath(substituted('/onchain/networks/solana/tokens/{mint}/info', MINT)), body: TOKEN_INFO_OK },
     { path: cgPath(substituted('/onchain/networks/solana/tokens/{mint}/pools', MINT), { include: 'base_token,quote_token,dex', page: '1' }), body: TOKEN_POOLS_OK },
     { path: cgPath(substituted('/onchain/networks/solana/pools/{pool}', POOL), { include: 'base_token,quote_token,dex', include_composition: 'true' }), body: POOL_DETAIL_OK },
-    { path: cgPath(substituted('/onchain/networks/solana/pools/{pool}/ohlcv/minute', POOL), { aggregate: '15', include_empty_intervals: 'true', limit: '99', currency: 'usd' }), body: { data: { id: `solana_${POOL}`, type: 'pool', attributes: { ohlcv_list: ohlcvRows() } } } },
-    { path: tradesPath, body: MOVE_TRADES_OK },
-    { path: quietTradesPath, body: MOVE_TRADES_OK },
+    { path: cgPath(substituted('/onchain/networks/solana/pools/{pool}/ohlcv/minute', POOL), { aggregate: '15', include_empty_intervals: 'true', limit: '99', currency: 'usd' }), body: { data: { id: `solana_${POOL}`, type: 'pool', attributes: { ohlcv_list: options.ohlcv ?? ohlcvRows() } } } },
+    { path: tradesPath, body: options.trades ?? MOVE_TRADES_OK },
+    { path: quietTradesPath, body: options.trades ?? MOVE_TRADES_OK },
     { path: cgPath('/coins/categories'), body: CATEGORIES_OK },
     { path: cgPath('/global'), body: GLOBAL_OK },
     { path: cgPath('/search/trending?show_max=coins'), body: TRENDING_OK },
@@ -620,6 +646,68 @@ describe('replayRun (Task 38)', () => {
     const row = await runRow(db, result.replayRunId);
     expect(row.lifecycle).toBe('FAILED');
     expect(await scalar(db, 'SELECT COUNT(*) AS n FROM publications WHERE published_run_id = ?', [result.replayRunId])).toBe(0);
+  });
+
+  it('golden replay of a quiet published run → both hashes match with no configured move', async () => {
+    const db = await openTestDb('quiet.db');
+    const originalRunId = 'orig-quiet';
+    await insertRun(db, originalRunId);
+    const dir = await writeFixtureDir('quiet', {
+      cg: { responses: cgScript({ ohlcv: flatOhlcvRows(), trades: QUIET_TRADES_OK }) },
+      rpc: { responses: rpcScript() },
+      narration: NARRATION_ACCEPTED,
+    });
+    expect((await runPipeline(await makeDeps(db, dir), originalRunId)).lifecycle).toBe('SUCCEEDED');
+    await insertSchedulerState(db);
+
+    let result: ReplayResult | undefined;
+    await withFetchSentinel(async () => {
+      result = await replayRun(db, { replayOfRunId: originalRunId, clock: new FakeClock(REPLAY_AT) });
+    });
+    expect(result!.graphHashMatch).toBe(true);
+    expect(result!.sufficiencyHashMatch).toBe(true);
+    const row = await runRow(db, result!.replayRunId);
+    expect(row.mode).toBe('REPLAY');
+    expect(row.lifecycle).toBe('SUCCEEDED');
+    const noteParsed = JSON.parse(
+      new TextDecoder().decode(asBytes((await servingArtifact(db, result!.replayRunId, 'note')).bytes)),
+    ) as { headline: string; facts: string[] };
+    const noteText = [noteParsed.headline, ...noteParsed.facts].join(' ');
+    expect(noteText).toContain('REPLAY — recorded evidence, not live');
+    expect(noteText).toContain(originalRunId);
+  });
+
+  it('golden replay of a THIN_LIQUIDITY failed run → classifier un-run state reconstructs', async () => {
+    const db = await openTestDb('thin.db');
+    const originalRunId = 'orig-thin';
+    await insertRun(db, originalRunId);
+    const dir = await writeFixtureDir('thin', {
+      cg: { responses: cgScript().map((entry) => (entry.body === POOL_DETAIL_OK ? { path: entry.path, body: THIN_POOL_DETAIL_OK } : entry)) },
+      rpc: { responses: rpcScript() },
+      narration: NARRATION_ACCEPTED,
+    });
+    const outcome = await runPipeline(await makeDeps(db, dir), originalRunId);
+    expect(outcome.lifecycle).toBe('FAILED');
+    expect(outcome.terminalFailure).toBe('THIN_LIQUIDITY');
+    await insertSchedulerState(db);
+
+    // OHLCV bytes are recorded yet the classifier never ran — the reconstruction
+    // must mirror the un-run classification, not rerun it.
+    let result: ReplayResult | undefined;
+    await withFetchSentinel(async () => {
+      result = await replayRun(db, { replayOfRunId: originalRunId, clock: new FakeClock(REPLAY_AT) });
+    });
+    expect(result!.graphHashMatch).toBe(true);
+    expect(result!.sufficiencyHashMatch).toBe(true);
+    const row = await runRow(db, result!.replayRunId);
+    expect(row.mode).toBe('REPLAY');
+    expect(row.lifecycle).toBe('SUCCEEDED');
+    const noteParsed = JSON.parse(
+      new TextDecoder().decode(asBytes((await servingArtifact(db, result!.replayRunId, 'note')).bytes)),
+    ) as { facts: string[] };
+    const noteText = noteParsed.facts.join(' ');
+    expect(noteText).toContain('REPLAY — recorded evidence, not live');
+    expect(noteText).toContain(TICK);
   });
 
   it('replay never constructs an HTTP client', async () => {
