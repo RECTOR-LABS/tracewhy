@@ -46,9 +46,10 @@ export const GET: APIRoute = async ({ request }) => {
     return jsonError(result, 500);
   }
   if (result.disposition === 'NEW_TICK_PUBLISH' && result.published && result.runId !== null) {
-    // Harness safety: `deliverNewPublication` returns before touching any
-    // state when the lane is unconfigured (tests carry no Telegram env), so
-    // a dropped waitUntil promise off Vercel performs nothing.
+    // Harness safety: the http harness spawns the server without the Telegram
+    // pair (tests/http/harness.ts), so the lane is unconfigured there —
+    // `deliverNewPublication` returns before touching any state, and a
+    // dropped waitUntil promise off Vercel performs nothing.
     waitUntil(deliverNewPublication(process.env, result.runId));
   }
   return jsonOk(result);

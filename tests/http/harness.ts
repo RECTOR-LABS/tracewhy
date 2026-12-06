@@ -67,6 +67,17 @@ export function schedulerTestEnv(): SchedulerTestEnv {
   if (!cronSecret || !tickTriggerSecret || !fixtureDir) {
     throw new Error('schedulerTestEnv: the http harness has not started');
   }
+  // §22 (Task 44): the delivery lane must be off in the harness — the server
+  // is spawned without the Telegram pair, and this worker env is expected not
+  // to carry it either (count-only; a value is never displayed).
+  const laneEnvNames = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'].filter(
+    (name) => (process.env[name] ?? '').length > 0,
+  );
+  if (laneEnvNames.length > 0) {
+    throw new Error(
+      `schedulerTestEnv: the delivery lane env is set (${laneEnvNames.join(', ')}); the harness must run without it`,
+    );
+  }
   return { cronSecret, tickTriggerSecret, fixtureDir };
 }
 
@@ -122,6 +133,12 @@ async function startServer(): Promise<{ server: ChildProcess; dir: string }> {
       HOST: '127.0.0.1',
       PORT: String(PREVIEW_PORT),
       TURSO_DATABASE_URL: `file:${dbFile}`,
+      // The delivery lane is off in the harness (§22, Task 44): the tick
+      // route's post-response `waitUntil` work must never post live, even
+      // when the invoking shell carries the real Telegram pair. The lane
+      // reads these names and treats an empty value as unconfigured.
+      TELEGRAM_BOT_TOKEN: '',
+      TELEGRAM_CHAT_ID: '',
     },
     stdio: 'ignore',
   });
