@@ -9,15 +9,13 @@
 import type { APIRoute } from 'astro';
 
 import { canonicalJson, rawHash } from '../../lib/canonical';
-import { artifactResponse, CACHE_INDEX, loadRunsIndex, servingDb } from '../../lib/public/load';
-
-function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
-  if (ifNoneMatch === null) return false;
-  return ifNoneMatch
-    .split(',')
-    .map((candidate) => candidate.trim().replace(/^W\//, ''))
-    .includes(etag);
-}
+import {
+  artifactResponse,
+  CACHE_INDEX,
+  loadRunsIndex,
+  matchesEtag,
+  servingDb,
+} from '../../lib/public/load';
 
 export const GET: APIRoute = async ({ request }) => {
   const entries = await loadRunsIndex(await servingDb());

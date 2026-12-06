@@ -309,6 +309,19 @@ export const CACHE_IMMUTABLE = 'public, max-age=31536000, immutable';
 export const CACHE_INDEX = 'no-cache';
 export const CACHE_DELIVERY = 'no-store';
 
+/**
+ * The `no-cache`+ETag class's revalidation check (§17: the index today, the
+ * Task 53 HTML routes tomorrow — one owner). Matches the quoted strong
+ * etag this app emits, tolerating comma lists and `W/` weak prefixes.
+ */
+export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
+  if (ifNoneMatch === null) return false;
+  return ifNoneMatch
+    .split(',')
+    .map((candidate) => candidate.trim().replace(/^W\//, ''))
+    .includes(etag);
+}
+
 export function artifactResponse(bytes: Uint8Array, cacheControl: string, etag?: string): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': cacheControl });
   if (etag !== undefined) headers.set('etag', etag);
