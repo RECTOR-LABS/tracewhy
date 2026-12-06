@@ -124,21 +124,71 @@ with production but never touch production pointers:
 3. Stop with Ctrl-C; the loop exits cleanly. Demo runs appear in the runs
    index with `profile: 'demo'`.
 
+A planned hardening on this route is owed, not yet implemented: respond
+409 Conflict + `Retry-After` when the next quarter boundary is near or a
+production run holds the lease (judge-clicks-demo-near-boundary window;
+T43 residual). Disposition is required at final review — see the readiness
+record in `evidence/day-1/g8-replay-policy.md`.
+
 ## G8 recording procedure
 
 - The scheduler runs **continuously from ≤ 2026-12-08** through recording;
   production ticks come from cron, not the manual route (first live run is
-  confirmed on the Cron Jobs tab at Task 48).
-- Candidate move windows follow the Task 10 pre-registration; every tick
-  publishes (no cooldown), quiet ticks included.
+  confirmed on the Cron Jobs tab at Task 48). The local readiness
+  verification behind this procedure is recorded in
+  `evidence/day-1/g8-replay-policy.md` (Task 45); the LIVE flip itself — the
+  cron-enabled deploy to production — is RECTOR-gated at the batch-2
+  boundary (Task 48), not part of this lane.
+- Candidate windows follow the Task 10 pre-registration
+  (`evidence/day-1/g8-replay-policy.md`): at most five candidates, one per
+  class, live runs only, each verified intact against its original hashes
+  before selection; the recording-time selection procedure is §5 of that
+  file.
+- Every tick publishes (no cooldown), quiet ticks included.
 - Replay export runs via the CLI once Task 62 lands; replay runs are
   `mode = 'REPLAY'`, never re-delivered, and hash-equal to their originals.
 - Dead-man monitoring is v1 instrumentation (external uptime ping on the
   publication heartbeat); note it, don't build it in this lane.
-- The PRD §8 operational metrics map (which tables answer which metric —
-  `runs_*`, `notes_published`, counters from `scheduler_state`,
-  `delivery_*` from `deliveries`, `provider_lag_p50/p95` from
-  `freshness_samples`) is finalized in Task 45.
+
+## Operational metrics map (PRD §8)
+
+Every PRD §8 operational metric is queryable from the durable tables — no
+fabricated aggregate quality score; all production metrics filter
+`mode = 'LIVE' AND profile = 'production'` unless stated otherwise.
+
+| Metric | Queryable from |
+| --- | --- |
+| `runs_total` | `runs` row count |
+| `runs_succeeded` | `runs` where `lifecycle = 'SUCCEEDED'` |
+| `runs_failed` | `runs` where `lifecycle = 'FAILED'` |
+| `notes_published` | `publications` row count (one per published run) |
+| `quiet_tick_count` | derived: `runs` with `sufficiency_verdict = 'CONTEXT_SUFFICIENT'` whose stored graph bytes carry `moveInterval = null` (no dedicated counter) |
+| `stale_data_count` | `runs` where `terminal_failure = 'STALE_DATA'` |
+| `identity_mismatch_count` | `runs` where `terminal_failure = 'IDENTITY_MISMATCH'` |
+| `rpc_unverified_count` | `runs` where `terminal_failure = 'RPC_UNVERIFIED'` |
+| `dependency_unavailable_count` | `runs` where `terminal_failure = 'DEPENDENCY_UNAVAILABLE'` |
+| `unknown_cause_rate` | derived from stored note/manifest bytes: the share of published notes carrying the `CAUSE_UNKNOWN` label (ADR-4 makes this every published note) |
+| `llm_fallback_rate` | `runs` where `narration_status = 'FALLBACK'` over published runs |
+| `accepted_llm_note_count` | `runs` where `narration_status = 'LLM_ACCEPTED'` joined to `publications` |
+| `duplicate_publication_count` | `scheduler_state.duplicate_publication_count` (per-run detail: `runs.retry_disposition = 'DUPLICATE_NO_PUBLISH'`) |
+| `restart_recovery_count` | `scheduler_state.restart_recovery_count` (per-run detail: `runs.retry_disposition = 'RECOVER'` / `RECOVERING` rows linked via `previous_run_id`) |
+| `replay_count` | `scheduler_state.replay_count` (per-run detail: `runs.mode = 'REPLAY'`) |
+| `fresh_data_ratio` | `freshness_samples.passed` ratio, per field group |
+| `provider_lag_p50` / `provider_lag_p95` | `freshness_samples.p50_seconds` / `p95_seconds` per `field_group` (daily nearest-rank refresh, §19) |
+| `trade_coverage_limited_count` | derived from stored graph bytes: `tradeCoverage.coverage_state = 'TRUNCATED'` (proxy: `acquisitions.truncated = 1`) |
+| `liquidity_prior_unavailable_count` | derived from stored graph bytes: the `liquidity_prior` missing-data disclosure (subject `liquidity_prior`) |
+| `coin_gecko_calls_per_run` | `acquisitions` rows of the run (CoinGecko endpoint templates), `attempts` summed |
+| `run_duration_seconds` | `runs.started_at` → `runs.completed_at` (per-stage detail in `stage_timestamps`) |
+| `note_word_count` | stored note bytes, counted at read time (the validator enforces < 170 words at publication) |
+| `delivery_sent_count` | `deliveries` where `delivery_status = 'SENT'` |
+| `delivery_failed_count` | `deliveries` where `delivery_status = 'FAILED'` |
+| `delivery_retry_count` | `deliveries.attempts` (retries = `attempts − 1` per delivery row) |
+| `delivery_latency_seconds` | `deliveries.created_at` → `terminal_at` |
+
+**v1 instrumentation** (PRD §8 product metrics — no surface in this slice's
+tables; instrument from v1 day one, not here): activation (targets
+registered), notification→note-open latency, weekly note-open rate, digest
+export count, permalink share rate, plus dead-man monitoring (§ above).
 
 ## Telemetry refresh
 

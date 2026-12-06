@@ -1,6 +1,11 @@
 # G8 — Replay-window policy (Day-1 record)
 
-**Status: PENDING-LIVE.** This task records the policy only. G8 closes at the batch-2 boundary (Task 48), when the production scheduler is live and live-run replay candidates have accumulated; the live timestamp and the selected candidate rows are appended to this file by the next batch's branch (per the Task 48 ledger convention).
+**Status: PENDING-LIVE — local readiness verified (Task 45, 2026-12-06; see
+the readiness record below).** This task records the policy only. G8 closes
+at the batch-2 boundary (Task 48), when the production scheduler is live and
+live-run replay candidates have accumulated; the live timestamp and the
+selected candidate rows are appended to this file by the next batch's branch
+(per the Task 48 ledger convention).
 
 **Ratified decision 4 (G0, decision instant 2026-12-04T18:27:28Z):** "one `CONTEXT_SUFFICIENT` movement + one quiet tick + available stale/truncated/failed windows, selected from **live runs only**." Ratification record: `evidence/day-1/g0-design-approval.md` (§ Ratified defaults — Open decision 4).
 
@@ -47,13 +52,74 @@ A scheduler gap during the accumulation window is an operational incident, not a
 1. Read the production run history (controller-side query of `runs`/`publications`, cross-checked against the public `/runs/index.json`).
 2. Apply the §2 table to produce at most five candidates; verify each per §3.
 3. Record in this file (append block): per candidate — `run_id`, `scheduled_at`/`tick_time`, class, `SufficiencyVerdict`, `TerminalFailure` (if any), move interval boundaries (if any), full `graph_hash` + publication-chain hashes, integrity-check result, selection timestamp (UTC RFC 3339).
-4. Task 45 fixes the operational procedure in `docs/operations.md` (candidate windows per this policy; replay export via the CLI once Task 62 lands); Task 65's capture session screenshotted the replay view from a candidate selected under this policy.
+4. The operational procedure is finalized in `docs/operations.md`
+   (Task 45: § G8 recording procedure — candidate windows per this policy;
+   replay export via the CLI once Task 62 lands); Task 65's capture session
+   screenshotted the replay view from a candidate selected under this policy.
 
 ### 6. Replay-labeling invariants the policy inherits (SPEC-BE §5)
 
 - The replay note shows original evidence timestamp, replay timestamp, original run ID, and `REPLAY — recorded evidence, not live`; the original evidence time is never refreshed.
 - `replay` contacts no CoinGecko, RPC, or LLM endpoint (Task 38 pins this with the sentinel-`fetchImpl` test).
 - Any non-`CONTEXT_SUFFICIENT` fresh outcome may be followed by a labeled replay without implying the fresh run succeeded.
+
+## Scheduler-live readiness record (Task 45, 2026-12-06)
+
+Local end-to-end readiness verification for the batch-2 boundary — the
+verified readiness state Task 48 turns into the live milestone. The LIVE
+flip itself (cron-enabled deploy to production) stays RECTOR-gated at Task
+48 per the standing no-mainnet-actions rule; G8 deadline ≤ 2026-12-08.
+
+**Step 1 — harness end-to-end (fixtures, throwaway file DB, no live
+services; `tests/http` harness server, `TICK_FIXTURE_DIR` seam, test
+secrets):**
+
+- `POST /api/scheduler/manual-tick` (bearer `TICK_TRIGGER_SECRET`,
+  `{"profile":"demo"}`) → **200** `{disposition: "NEW_TICK_PUBLISH",
+  tickKey: "tracewhy:v1:jup:demo:2026-12-06T06:45:00.000Z",
+  runId: "5758a087-8005-4dd5-851f-4482333548e2", lifecycle: "SUCCEEDED",
+  sufficiency: "CONTEXT_SUFFICIENT", published: true}`.
+- `GET /runs/index.json` → **200**, `cache-control: no-cache`, ETag
+  present; the run's entry carries `delivery_status: "NOT_SENT"`,
+  `mode: "LIVE"`, `lifecycle: "SUCCEEDED"`,
+  `sufficiency_verdict: "CONTEXT_SUFFICIENT"`,
+  `narration_status: "LLM_ACCEPTED"`.
+- `GET /runs/<runId>/delivery.json` → **200**, `cache-control: no-store`,
+  payload is the deterministic `NOT_SENT` projection (`delivery_status:
+  "NOT_SENT"`, `attempts: 0`, `channel`/`next_attempt_at`/`terminal_at`/
+  `failure_reason`/`permalink` all null).
+- Permalink HTML: not verifiable in this lane — the page lands at Task 53;
+  this step re-runs at Task 56 if the app surface changed.
+
+**Step 2 — cron configuration will deploy:** `node -e "JSON.parse(require(
+'fs').readFileSync('vercel.json'))"` parses; three crons registered with
+exactly the required schedules — `/api/scheduler/tick`
+`0,15,30,45 * * * *`, `/api/delivery/sweep` `* * * * *`,
+`/api/telemetry/lag-refresh` `0 6 * * *`.
+
+**Known-accepted / owed dispositions carried into the live milestone**
+(listed, deliberately not implemented in this lane):
+
+- **Demo-tick boundary hardening (T43 residual, controller leg-9 carry):**
+  demo route to respond 409 Conflict + `Retry-After` when (a) DB-now is
+  within the demo loop's worst-case wall clock of the next quarter boundary
+  or (b) a production run is non-terminal (unexpired lease). Disposition
+  REQUIRED at final review (implement, or rule explicitly with reasoning);
+  recommended before the Stage-D LIVE flip — not a live precondition.
+  Pointer recorded in `docs/operations.md` § Demo profile.
+- **Recovered-run delivery boundary (T44 ruling carry):** recovery-completed
+  runs end honestly `NOT_SENT`, unpushed (accepted brief-conformant for
+  LIVE; `tick.ts` own-run gate). Disposition REQUIRED at the Task-48
+  boundary checklist or final review: implement a recovery-path first
+  attempt (same validator/ladder, post-response semantics), or rule the
+  `NOT_SENT` acceptance into the Stage-D push-lane docs. Folded into the
+  same fix wave per the T44 review: the `tick.ts` §22 gate-predicate unit
+  test (lane-off harness masks a regression), `telegram.ts`
+  slice-before-parse, and the two `worker.test` hygiene minors.
+- **Cron × Vercel Authentication docs verdict: unresolved** (recorded in
+  `docs/operations.md` § Cron invocations and Vercel Authentication):
+  verified empirically at Task 48 on the live project; a cron invocation
+  blocked by deployment protection is a RECTOR gate before the merge.
 
 ## Provenance
 
