@@ -1,0 +1,134 @@
+{
+  "gate": "G10",
+  "name": "licensing-publication-policy",
+  "checked_at": "2026-12-05T01:33:03.007Z",
+  "ratified_basis": {
+    "decision": "G0 open decision 7 — raw licensed-data retention + public excerpt policy",
+    "record": "evidence/day-1/g0-design-approval.md",
+    "decision_instant": "2026-12-04T18:27:28Z",
+    "defaults": {
+      "raw_bodies_private": true,
+      "retention": "judging end + at least 90 days",
+      "public_surface": "hashes/metadata/short excerpts ≤ 200 chars/source links",
+      "max_excerpt_chars": 200
+    }
+  },
+  "policy_file": "scripts/gate/policy.json",
+  "policy_assertions": {
+    "max_excerpt_chars_is_ratified_200": true,
+    "attribution_cg_string_matches_fr24": true,
+    "attribution_gt_string_matches_fr24": true,
+    "raw_body_storage_private_only": true,
+    "raw_body_retention_at_least_judging_plus_90_days": true,
+    "public_artifacts_carry_hashes_metadata_excerpts_source_links": true,
+    "brand_assets_official_unmodified_only": true,
+    "no_endorsement_implication": true,
+    "required_terms_pages_all_200": true,
+    "required_terms_content_probes_found": true,
+    "recorded_excerpts_within_cap": true
+  },
+  "required_terms_pages": {
+    "coingecko_terms_of_use": {
+      "url": "https://www.coingecko.com/en/terms",
+      "final_url": "https://www.coingecko.com/en/terms",
+      "status": 200,
+      "byte_count": 472081,
+      "sha256": "ce05196322685e3c6289800dc3f9d0c29293ed3d8cf4a7c15da66bdd4420f864",
+      "content_type": "text/html; charset=utf-8",
+      "excerpt": " advice for which a license to provide such advice may be required under applicable law. “Site Content” and “Updates” shall collectively be referred to as “Content”. The content on our Site and Update",
+      "excerpt_truncated": true,
+      "excerpt_withheld": null,
+      "probe": "mentions_licensing_language",
+      "probe_found": true
+    },
+    "coingecko_attribution_guide": {
+      "url": "https://brand.coingecko.com/resources/attribution-guide",
+      "final_url": "https://brand.coingecko.com/resources/attribution-guide",
+      "status": 200,
+      "byte_count": 529863,
+      "sha256": "00044e221479f97940fc27f33d8e62f0202004f9131ab9926f63609aec2463ec",
+      "content_type": "text/html; charset=utf-8",
+      "excerpt": "Attribution Guide | Coingecko Brand Guidelines For the complete documentation index, see llms.txt . Markdown versions of documentation pages are available by appending .md to page URLs. Skip to conten",
+      "excerpt_truncated": true,
+      "excerpt_withheld": null,
+      "probe": "mentions_powered_by_attribution",
+      "probe_found": true
+    },
+    "geckoterminal_disclaimer": {
+      "url": "https://www.geckoterminal.com/disclaimer",
+      "final_url": "https://www.geckoterminal.com/disclaimer",
+      "status": 200,
+      "byte_count": 69104,
+      "sha256": "372d74e5e66fdc2028f52119fdc8afaf64cfb56e138232aa2ad9d1ad8b7c9eaf",
+      "content_type": "text/html; charset=utf-8",
+      "excerpt": "urities for which a license is required from the Monetary Authority of Singapore. Any use or reliance on our content and services is solely at your own risk and discretion. You should conduct your own",
+      "excerpt_truncated": true,
+      "excerpt_withheld": null,
+      "probe": "mentions_disclaimer_language",
+      "probe_found": true
+    }
+  },
+  "rpc_candidate_terms": {
+    "note": "Informational only: the provider pair is selected at Task 11 (RECTOR-gated). Candidate terms pages are recorded so the picked pair inherits a verified basis; a non-200 candidate here does not fail G10.",
+    "pages": {
+      "helius": {
+        "url": "https://www.helius.dev/terms",
+        "final_url": "https://www.helius.dev/terms",
+        "status": 200,
+        "byte_count": 429649,
+        "sha256": "090e639630a4f812801c0c02de5d83567924031415d09e10822e474cf35a344d",
+        "content_type": "text/html; charset=utf-8",
+        "excerpt": "rt Security Careers Brand Pricing Stake Docs Sign In Trading See the full stack → Preconfirmations Stream scheduled Solana transactions Shred Delivery Specialized delivery of raw shreds via UDP Prepro",
+        "excerpt_truncated": true,
+        "excerpt_withheld": null
+      },
+      "quicknode": {
+        "url": "https://www.quicknode.com/terms",
+        "final_url": "https://www.quicknode.com/terms",
+        "status": 200,
+        "byte_count": 504219,
+        "sha256": "e45a3948096b18cb8d190240acfc954850dcac3f0d1182b8729dbdcc1d6e51aa",
+        "content_type": "text/html; charset=utf-8",
+        "excerpt": "r Ideas without any attribution or compensation to you. 3. Access and License Quicknode grants you a limited, revocable, non-exclusive, non-transferable license to accessQuicknode.com. This license do",
+        "excerpt_truncated": true,
+        "excerpt_withheld": null
+      },
+      "ankr": {
+        "url": "https://www.ankr.com/terms/",
+        "final_url": "https://www.ankr.com/terms/",
+        "status": 200,
+        "byte_count": 224778,
+        "sha256": "6aa567a2745cf93dc2cd5df245aedaa8c8f1701c8a91ab3690722dfc13f5e628",
+        "content_type": "text/html",
+        "excerpt": "sources Docs Github Brand Assets Company About Us Blog Press Careers Twitter Telegram Discord Substack Reddit Blog Docs Terms of Use Agreement Effective date: November 15, 2026 Welcome to Ankr, a shar",
+        "excerpt_truncated": true,
+        "excerpt_withheld": null
+      },
+      "drpc": {
+        "url": "https://drpc.net/terms",
+        "status": null,
+        "error_class": "UND_ERR_SOCKET",
+        "excerpt": null,
+        "excerpt_truncated": false,
+        "excerpt_withheld": null
+      }
+    }
+  },
+  "jupiter_terms": {
+    "fetched": false,
+    "reason": "No Jupiter exchange API is in the runtime data path — market data comes from the CoinGecko Pro API and pool/token data from GeckoTerminal; ADR-5 names Jupiter the target token, not a data provider."
+  },
+  "excerpt_discipline": {
+    "max_excerpt_chars": 200,
+    "excerpts_within_cap": true
+  },
+  "fixture_rule": "Fixtures derived from licensed raw bodies stay in the private repository; the public surface receives only hashes/metadata/excerpts ≤ 200 chars/source links (decision 7).",
+  "brand_assets": {
+    "rule": "official unmodified brand assets only, never implying partnership or endorsement (FR-24)",
+    "assets_directory": "public/brand/third-party/",
+    "assets_directory_exists_at_gate_time": false
+  },
+  "rpc_attribution_rule": "Independent Solana RPC evidence is labeled separately with provider and context_slot and never attributed to CoinGecko (FR-24).",
+  "on_fail_action": "Withhold raw licensed bodies; publish hashes/metadata/excerpts as permitted (SPEC-BE G10).",
+  "raw_page_bodies_stored": false
+}

@@ -1,0 +1,2430 @@
+{
+  "gate": "G6",
+  "name": "schema-freeze",
+  "checked_at": "2026-12-05T00:08:17.989Z",
+  "contract": "SPEC-BE §13 (frozen here; the registry itself is product code, Task 25)",
+  "auth": "credential header (value redacted)",
+  "query_string_credentials_used": false,
+  "target": {
+    "coin_id": "jupiter-exchange-solana",
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "network": "solana"
+  },
+  "sampling": {
+    "endpoints_called": 9,
+    "bounded_calls_per_endpoint": 1,
+    "spacing_ms_between_calls": 2000,
+    "evidence_content": "field names + observed JSON types + presence counts only; no licensed market content",
+    "window_note": "Gate sampling windows (7-day market chart, 1-hour trades) are schema-sampling windows set by the Task 6 brief; product windows differ per §13."
+  },
+  "endpoints": [
+    {
+      "key": "markets",
+      "path": "/coins/markets?vs_currency=usd&ids=jupiter-exchange-solana&price_change_percentage=1h,24h&precision=full",
+      "http_status": 200,
+      "row_count": 1,
+      "documented_fields": {
+        "id": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "current_price": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "price_change_percentage_1h_in_currency": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "price_change_percentage_24h_in_currency": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "total_volume": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "last_updated": {
+          "presence": "PRESENT",
+          "type": "string"
+        }
+      },
+      "documented_field_counts": {
+        "id": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        },
+        "current_price": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        },
+        "price_change_percentage_1h_in_currency": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        },
+        "price_change_percentage_24h_in_currency": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        },
+        "total_volume": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        },
+        "last_updated": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 1
+        }
+      },
+      "observed_first_row_fields": {
+        "id": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "current_price": {
+          "type": "number"
+        },
+        "market_cap": {
+          "type": "number"
+        },
+        "market_cap_rank": {
+          "type": "number"
+        },
+        "fully_diluted_valuation": {
+          "type": "number"
+        },
+        "total_volume": {
+          "type": "number"
+        },
+        "high_24h": {
+          "type": "number"
+        },
+        "low_24h": {
+          "type": "number"
+        },
+        "price_change_24h": {
+          "type": "number"
+        },
+        "price_change_percentage_24h": {
+          "type": "number"
+        },
+        "market_cap_change_24h": {
+          "type": "number"
+        },
+        "market_cap_change_percentage_24h": {
+          "type": "number"
+        },
+        "circulating_supply": {
+          "type": "number"
+        },
+        "total_supply": {
+          "type": "number"
+        },
+        "max_supply": {
+          "type": "number"
+        },
+        "ath": {
+          "type": "number"
+        },
+        "ath_change_percentage": {
+          "type": "number"
+        },
+        "ath_date": {
+          "type": "string"
+        },
+        "atl": {
+          "type": "number"
+        },
+        "atl_change_percentage": {
+          "type": "number"
+        },
+        "atl_date": {
+          "type": "string"
+        },
+        "roi": {
+          "type": "null"
+        },
+        "last_updated": {
+          "type": "string"
+        },
+        "price_change_percentage_1h_in_currency": {
+          "type": "number"
+        },
+        "price_change_percentage_24h_in_currency": {
+          "type": "number"
+        }
+      },
+      "assertions": {
+        "markets_http_200": true,
+        "markets_target_row_returned": true,
+        "markets_row_id_matches_target": true,
+        "markets_documented_fields_returned": true
+      },
+      "response_shape": {
+        "parsed": "array",
+        "keys": [
+          "0"
+        ]
+      }
+    },
+    {
+      "key": "coinDetail",
+      "path": "/coins/jupiter-exchange-solana?localization=false&tickers=false&market_data=false&sparkline=false",
+      "http_status": 200,
+      "coin_detail_categories": [
+        "Decentralized Exchange (DEX)",
+        "Exchange-based Tokens",
+        "Decentralized Finance (DeFi)",
+        "Perpetuals",
+        "Solana Ecosystem",
+        "Launchpad",
+        "GMCI DeFi Index",
+        "Dex Aggregator",
+        "GMCI Index",
+        "Made in USA",
+        "Unichain Ecosystem"
+      ],
+      "documented_fields": {
+        "id": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "categories": {
+          "presence": "PRESENT",
+          "type": "array<string>"
+        },
+        "asset_platform_id": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "platforms.solana": {
+          "presence": "PRESENT",
+          "type": "string"
+        }
+      },
+      "observed_fields": {
+        "id": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "web_slug": {
+          "type": "string"
+        },
+        "asset_platform_id": {
+          "type": "string"
+        },
+        "platforms": {
+          "type": "object",
+          "fields": {
+            "solana": {
+              "type": "string"
+            },
+            "unichain": {
+              "type": "string"
+            }
+          }
+        },
+        "detail_platforms": {
+          "type": "object",
+          "fields": {
+            "solana": {
+              "type": "object"
+            },
+            "unichain": {
+              "type": "object"
+            }
+          }
+        },
+        "block_time_in_minutes": {
+          "type": "number"
+        },
+        "hashing_algorithm": {
+          "type": "null"
+        },
+        "categories": {
+          "type": "array<string>"
+        },
+        "preview_listing": {
+          "type": "boolean"
+        },
+        "public_notice": {
+          "type": "null"
+        },
+        "additional_notices": {
+          "type": "array<empty>"
+        },
+        "description": {
+          "type": "object"
+        },
+        "links": {
+          "type": "object"
+        },
+        "image": {
+          "type": "object",
+          "fields": {
+            "thumb": {
+              "type": "string"
+            },
+            "small": {
+              "type": "string"
+            },
+            "large": {
+              "type": "string"
+            }
+          }
+        },
+        "country_origin": {
+          "type": "string"
+        },
+        "genesis_date": {
+          "type": "null"
+        },
+        "listing_price": {
+          "type": "null"
+        },
+        "listing_currency": {
+          "type": "null"
+        },
+        "listing_timestamp": {
+          "type": "null"
+        },
+        "listing_source": {
+          "type": "null"
+        },
+        "listing_source_url": {
+          "type": "null"
+        },
+        "contract_address": {
+          "type": "string"
+        },
+        "has_supply_breakdown": {
+          "type": "boolean"
+        },
+        "sentiment_votes_up_percentage": {
+          "type": "number"
+        },
+        "sentiment_votes_down_percentage": {
+          "type": "number"
+        },
+        "watchlist_portfolio_users": {
+          "type": "number"
+        },
+        "market_cap_rank": {
+          "type": "number"
+        },
+        "market_cap_rank_with_rehypothecated": {
+          "type": "number"
+        },
+        "status_updates": {
+          "type": "array<empty>"
+        },
+        "last_updated": {
+          "type": "string"
+        }
+      },
+      "assertions": {
+        "coin_detail_http_200": true,
+        "coin_detail_id_matches_target": true,
+        "coin_detail_platforms_solana_matches_mint": true,
+        "coin_detail_categories_non_empty_array": true,
+        "coin_detail_documented_fields_returned": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "additional_notices",
+          "asset_platform_id",
+          "block_time_in_minutes",
+          "categories",
+          "contract_address",
+          "country_origin",
+          "description",
+          "detail_platforms",
+          "genesis_date",
+          "has_supply_breakdown",
+          "hashing_algorithm",
+          "id",
+          "image",
+          "last_updated",
+          "links",
+          "listing_currency",
+          "listing_price",
+          "listing_source",
+          "listing_source_url",
+          "listing_timestamp",
+          "market_cap_rank",
+          "market_cap_rank_with_rehypothecated",
+          "name",
+          "platforms",
+          "preview_listing",
+          "public_notice",
+          "sentiment_votes_down_percentage",
+          "sentiment_votes_up_percentage",
+          "status_updates",
+          "symbol",
+          "watchlist_portfolio_users",
+          "web_slug"
+        ]
+      }
+    },
+    {
+      "key": "categories",
+      "path": "/coins/categories",
+      "http_status": 200,
+      "row_count": 783,
+      "documented_fields": {
+        "id": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "name": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "market_cap": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "volume_24h": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "market_cap_change_24h": {
+          "presence": "PRESENT",
+          "type": "number"
+        }
+      },
+      "documented_field_counts": {
+        "id": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 783
+        },
+        "name": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 783
+        },
+        "market_cap": {
+          "not_returned_rows": 0,
+          "null_rows": 368,
+          "sampled_rows": 783
+        },
+        "volume_24h": {
+          "not_returned_rows": 0,
+          "null_rows": 368,
+          "sampled_rows": 783
+        },
+        "market_cap_change_24h": {
+          "not_returned_rows": 0,
+          "null_rows": 410,
+          "sampled_rows": 783
+        }
+      },
+      "observed_first_row_fields": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "market_cap": {
+          "type": "number"
+        },
+        "market_cap_change_24h": {
+          "type": "number"
+        },
+        "content": {
+          "type": "string"
+        },
+        "top_3_coins_id": {
+          "type": "array<string>"
+        },
+        "top_3_coins": {
+          "type": "array<string>"
+        },
+        "volume_24h": {
+          "type": "number"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "observed_key_union": [
+        "content",
+        "id",
+        "market_cap",
+        "market_cap_change_24h",
+        "name",
+        "top_3_coins",
+        "top_3_coins_id",
+        "updated_at",
+        "volume_24h"
+      ],
+      "assertions": {
+        "categories_http_200": true,
+        "categories_rows_returned": true,
+        "categories_row_ids_all_strings": true,
+        "categories_documented_fields_returned": true
+      },
+      "response_shape": {
+        "parsed": "array",
+        "keys": [
+          "0",
+          "1",
+          "10",
+          "100",
+          "101",
+          "102",
+          "103",
+          "104",
+          "105",
+          "106",
+          "107",
+          "108",
+          "109",
+          "11",
+          "110",
+          "111",
+          "112",
+          "113",
+          "114",
+          "115",
+          "116",
+          "117",
+          "118",
+          "119",
+          "12",
+          "120",
+          "121",
+          "122",
+          "123",
+          "124",
+          "125",
+          "126",
+          "127",
+          "128",
+          "129",
+          "13",
+          "130",
+          "131",
+          "132",
+          "133",
+          "134",
+          "135",
+          "136",
+          "137",
+          "138",
+          "139",
+          "14",
+          "140",
+          "141",
+          "142",
+          "143",
+          "144",
+          "145",
+          "146",
+          "147",
+          "148",
+          "149",
+          "15",
+          "150",
+          "151",
+          "152",
+          "153",
+          "154",
+          "155",
+          "156",
+          "157",
+          "158",
+          "159",
+          "16",
+          "160",
+          "161",
+          "162",
+          "163",
+          "164",
+          "165",
+          "166",
+          "167",
+          "168",
+          "169",
+          "17",
+          "170",
+          "171",
+          "172",
+          "173",
+          "174",
+          "175",
+          "176",
+          "177",
+          "178",
+          "179",
+          "18",
+          "180",
+          "181",
+          "182",
+          "183",
+          "184",
+          "185",
+          "186",
+          "187",
+          "188",
+          "189",
+          "19",
+          "190",
+          "191",
+          "192",
+          "193",
+          "194",
+          "195",
+          "196",
+          "197",
+          "198",
+          "199",
+          "2",
+          "20",
+          "200",
+          "201",
+          "202",
+          "203",
+          "204",
+          "205",
+          "206",
+          "207",
+          "208",
+          "209",
+          "21",
+          "210",
+          "211",
+          "212",
+          "213",
+          "214",
+          "215",
+          "216",
+          "217",
+          "218",
+          "219",
+          "22",
+          "220",
+          "221",
+          "222",
+          "223",
+          "224",
+          "225",
+          "226",
+          "227",
+          "228",
+          "229",
+          "23",
+          "230",
+          "231",
+          "232",
+          "233",
+          "234",
+          "235",
+          "236",
+          "237",
+          "238",
+          "239",
+          "24",
+          "240",
+          "241",
+          "242",
+          "243",
+          "244",
+          "245",
+          "246",
+          "247",
+          "248",
+          "249",
+          "25",
+          "250",
+          "251",
+          "252",
+          "253",
+          "254",
+          "255",
+          "256",
+          "257",
+          "258",
+          "259",
+          "26",
+          "260",
+          "261",
+          "262",
+          "263",
+          "264",
+          "265",
+          "266",
+          "267",
+          "268",
+          "269",
+          "27",
+          "270",
+          "271",
+          "272",
+          "273",
+          "274",
+          "275",
+          "276",
+          "277",
+          "278",
+          "279",
+          "28",
+          "280",
+          "281",
+          "282",
+          "283",
+          "284",
+          "285",
+          "286",
+          "287",
+          "288",
+          "289",
+          "29",
+          "290",
+          "291",
+          "292",
+          "293",
+          "294",
+          "295",
+          "296",
+          "297",
+          "298",
+          "299",
+          "3",
+          "30",
+          "300",
+          "301",
+          "302",
+          "303",
+          "304",
+          "305",
+          "306",
+          "307",
+          "308",
+          "309",
+          "31",
+          "310",
+          "311",
+          "312",
+          "313",
+          "314",
+          "315",
+          "316",
+          "317",
+          "318",
+          "319",
+          "32",
+          "320",
+          "321",
+          "322",
+          "323",
+          "324",
+          "325",
+          "326",
+          "327",
+          "328",
+          "329",
+          "33",
+          "330",
+          "331",
+          "332",
+          "333",
+          "334",
+          "335",
+          "336",
+          "337",
+          "338",
+          "339",
+          "34",
+          "340",
+          "341",
+          "342",
+          "343",
+          "344",
+          "345",
+          "346",
+          "347",
+          "348",
+          "349",
+          "35",
+          "350",
+          "351",
+          "352",
+          "353",
+          "354",
+          "355",
+          "356",
+          "357",
+          "358",
+          "359",
+          "36",
+          "360",
+          "361",
+          "362",
+          "363",
+          "364",
+          "365",
+          "366",
+          "367",
+          "368",
+          "369",
+          "37",
+          "370",
+          "371",
+          "372",
+          "373",
+          "374",
+          "375",
+          "376",
+          "377",
+          "378",
+          "379",
+          "38",
+          "380",
+          "381",
+          "382",
+          "383",
+          "384",
+          "385",
+          "386",
+          "387",
+          "388",
+          "389",
+          "39",
+          "390",
+          "391",
+          "392",
+          "393",
+          "394",
+          "395",
+          "396",
+          "397",
+          "398",
+          "399",
+          "4",
+          "40",
+          "400",
+          "401",
+          "402",
+          "403",
+          "404",
+          "405",
+          "406",
+          "407",
+          "408",
+          "409",
+          "41",
+          "410",
+          "411",
+          "412",
+          "413",
+          "414",
+          "415",
+          "416",
+          "417",
+          "418",
+          "419",
+          "42",
+          "420",
+          "421",
+          "422",
+          "423",
+          "424",
+          "425",
+          "426",
+          "427",
+          "428",
+          "429",
+          "43",
+          "430",
+          "431",
+          "432",
+          "433",
+          "434",
+          "435",
+          "436",
+          "437",
+          "438",
+          "439",
+          "44",
+          "440",
+          "441",
+          "442",
+          "443",
+          "444",
+          "445",
+          "446",
+          "447",
+          "448",
+          "449",
+          "45",
+          "450",
+          "451",
+          "452",
+          "453",
+          "454",
+          "455",
+          "456",
+          "457",
+          "458",
+          "459",
+          "46",
+          "460",
+          "461",
+          "462",
+          "463",
+          "464",
+          "465",
+          "466",
+          "467",
+          "468",
+          "469",
+          "47",
+          "470",
+          "471",
+          "472",
+          "473",
+          "474",
+          "475",
+          "476",
+          "477",
+          "478",
+          "479",
+          "48",
+          "480",
+          "481",
+          "482",
+          "483",
+          "484",
+          "485",
+          "486",
+          "487",
+          "488",
+          "489",
+          "49",
+          "490",
+          "491",
+          "492",
+          "493",
+          "494",
+          "495",
+          "496",
+          "497",
+          "498",
+          "499",
+          "5",
+          "50",
+          "500",
+          "501",
+          "502",
+          "503",
+          "504",
+          "505",
+          "506",
+          "507",
+          "508",
+          "509",
+          "51",
+          "510",
+          "511",
+          "512",
+          "513",
+          "514",
+          "515",
+          "516",
+          "517",
+          "518",
+          "519",
+          "52",
+          "520",
+          "521",
+          "522",
+          "523",
+          "524",
+          "525",
+          "526",
+          "527",
+          "528",
+          "529",
+          "53",
+          "530",
+          "531",
+          "532",
+          "533",
+          "534",
+          "535",
+          "536",
+          "537",
+          "538",
+          "539",
+          "54",
+          "540",
+          "541",
+          "542",
+          "543",
+          "544",
+          "545",
+          "546",
+          "547",
+          "548",
+          "549",
+          "55",
+          "550",
+          "551",
+          "552",
+          "553",
+          "554",
+          "555",
+          "556",
+          "557",
+          "558",
+          "559",
+          "56",
+          "560",
+          "561",
+          "562",
+          "563",
+          "564",
+          "565",
+          "566",
+          "567",
+          "568",
+          "569",
+          "57",
+          "570",
+          "571",
+          "572",
+          "573",
+          "574",
+          "575",
+          "576",
+          "577",
+          "578",
+          "579",
+          "58",
+          "580",
+          "581",
+          "582",
+          "583",
+          "584",
+          "585",
+          "586",
+          "587",
+          "588",
+          "589",
+          "59",
+          "590",
+          "591",
+          "592",
+          "593",
+          "594",
+          "595",
+          "596",
+          "597",
+          "598",
+          "599",
+          "6",
+          "60",
+          "600",
+          "601",
+          "602",
+          "603",
+          "604",
+          "605",
+          "606",
+          "607",
+          "608",
+          "609",
+          "61",
+          "610",
+          "611",
+          "612",
+          "613",
+          "614",
+          "615",
+          "616",
+          "617",
+          "618",
+          "619",
+          "62",
+          "620",
+          "621",
+          "622",
+          "623",
+          "624",
+          "625",
+          "626",
+          "627",
+          "628",
+          "629",
+          "63",
+          "630",
+          "631",
+          "632",
+          "633",
+          "634",
+          "635",
+          "636",
+          "637",
+          "638",
+          "639",
+          "64",
+          "640",
+          "641",
+          "642",
+          "643",
+          "644",
+          "645",
+          "646",
+          "647",
+          "648",
+          "649",
+          "65",
+          "650",
+          "651",
+          "652",
+          "653",
+          "654",
+          "655",
+          "656",
+          "657",
+          "658",
+          "659",
+          "66",
+          "660",
+          "661",
+          "662",
+          "663",
+          "664",
+          "665",
+          "666",
+          "667",
+          "668",
+          "669",
+          "67",
+          "670",
+          "671",
+          "672",
+          "673",
+          "674",
+          "675",
+          "676",
+          "677",
+          "678",
+          "679",
+          "68",
+          "680",
+          "681",
+          "682",
+          "683",
+          "684",
+          "685",
+          "686",
+          "687",
+          "688",
+          "689",
+          "69",
+          "690",
+          "691",
+          "692",
+          "693",
+          "694",
+          "695",
+          "696",
+          "697",
+          "698",
+          "699",
+          "7",
+          "70",
+          "700",
+          "701",
+          "702",
+          "703",
+          "704",
+          "705",
+          "706",
+          "707",
+          "708",
+          "709",
+          "71",
+          "710",
+          "711",
+          "712",
+          "713",
+          "714",
+          "715",
+          "716",
+          "717",
+          "718",
+          "719",
+          "72",
+          "720",
+          "721",
+          "722",
+          "723",
+          "724",
+          "725",
+          "726",
+          "727",
+          "728",
+          "729",
+          "73",
+          "730",
+          "731",
+          "732",
+          "733",
+          "734",
+          "735",
+          "736",
+          "737",
+          "738",
+          "739",
+          "74",
+          "740",
+          "741",
+          "742",
+          "743",
+          "744",
+          "745",
+          "746",
+          "747",
+          "748",
+          "749",
+          "75",
+          "750",
+          "751",
+          "752",
+          "753",
+          "754",
+          "755",
+          "756",
+          "757",
+          "758",
+          "759",
+          "76",
+          "760",
+          "761",
+          "762",
+          "763",
+          "764",
+          "765",
+          "766",
+          "767",
+          "768",
+          "769",
+          "77",
+          "770",
+          "771",
+          "772",
+          "773",
+          "774",
+          "775",
+          "776",
+          "777",
+          "778",
+          "779",
+          "78",
+          "780",
+          "781",
+          "782",
+          "79",
+          "8",
+          "80",
+          "81",
+          "82",
+          "83",
+          "84",
+          "85",
+          "86",
+          "87",
+          "88",
+          "89",
+          "9",
+          "90",
+          "91",
+          "92",
+          "93",
+          "94",
+          "95",
+          "96",
+          "97",
+          "98",
+          "99"
+        ]
+      }
+    },
+    {
+      "key": "global",
+      "path": "/global",
+      "http_status": 200,
+      "documented_fields": {
+        "market_cap_change_percentage_24h_usd": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "volume_change_percentage_24h_usd": {
+          "presence": "PRESENT",
+          "type": "number"
+        },
+        "updated_at": {
+          "presence": "PRESENT",
+          "type": "number"
+        }
+      },
+      "observed_fields": {
+        "active_cryptocurrencies": {
+          "type": "number"
+        },
+        "upcoming_icos": {
+          "type": "number"
+        },
+        "ongoing_icos": {
+          "type": "number"
+        },
+        "ended_icos": {
+          "type": "number"
+        },
+        "markets": {
+          "type": "number"
+        },
+        "total_market_cap": {
+          "type": "object",
+          "fields": {
+            "btc": {
+              "type": "number"
+            },
+            "eth": {
+              "type": "number"
+            },
+            "ltc": {
+              "type": "number"
+            },
+            "bch": {
+              "type": "number"
+            },
+            "bnb": {
+              "type": "number"
+            },
+            "eos": {
+              "type": "number"
+            },
+            "xrp": {
+              "type": "number"
+            },
+            "xlm": {
+              "type": "number"
+            },
+            "link": {
+              "type": "number"
+            },
+            "dot": {
+              "type": "number"
+            },
+            "yfi": {
+              "type": "number"
+            },
+            "sol": {
+              "type": "number"
+            },
+            "usd": {
+              "type": "number"
+            },
+            "aed": {
+              "type": "number"
+            },
+            "ars": {
+              "type": "number"
+            },
+            "aud": {
+              "type": "number"
+            },
+            "bdt": {
+              "type": "number"
+            },
+            "bhd": {
+              "type": "number"
+            },
+            "bmd": {
+              "type": "number"
+            },
+            "brl": {
+              "type": "number"
+            },
+            "cad": {
+              "type": "number"
+            },
+            "chf": {
+              "type": "number"
+            },
+            "clp": {
+              "type": "number"
+            },
+            "cny": {
+              "type": "number"
+            },
+            "czk": {
+              "type": "number"
+            },
+            "dkk": {
+              "type": "number"
+            },
+            "eur": {
+              "type": "number"
+            },
+            "gbp": {
+              "type": "number"
+            },
+            "gel": {
+              "type": "number"
+            },
+            "hkd": {
+              "type": "number"
+            },
+            "huf": {
+              "type": "number"
+            },
+            "idr": {
+              "type": "number"
+            },
+            "ils": {
+              "type": "number"
+            },
+            "inr": {
+              "type": "number"
+            },
+            "jpy": {
+              "type": "number"
+            },
+            "krw": {
+              "type": "number"
+            },
+            "kwd": {
+              "type": "number"
+            },
+            "lkr": {
+              "type": "number"
+            },
+            "mmk": {
+              "type": "number"
+            },
+            "mxn": {
+              "type": "number"
+            },
+            "myr": {
+              "type": "number"
+            },
+            "ngn": {
+              "type": "number"
+            },
+            "nok": {
+              "type": "number"
+            },
+            "nzd": {
+              "type": "number"
+            },
+            "php": {
+              "type": "number"
+            },
+            "pkr": {
+              "type": "number"
+            },
+            "pln": {
+              "type": "number"
+            },
+            "rub": {
+              "type": "number"
+            },
+            "sar": {
+              "type": "number"
+            },
+            "sek": {
+              "type": "number"
+            },
+            "sgd": {
+              "type": "number"
+            },
+            "thb": {
+              "type": "number"
+            },
+            "try": {
+              "type": "number"
+            },
+            "twd": {
+              "type": "number"
+            },
+            "uah": {
+              "type": "number"
+            },
+            "vef": {
+              "type": "number"
+            },
+            "vnd": {
+              "type": "number"
+            },
+            "zar": {
+              "type": "number"
+            },
+            "xdr": {
+              "type": "number"
+            },
+            "xag": {
+              "type": "number"
+            },
+            "xau": {
+              "type": "number"
+            },
+            "bits": {
+              "type": "number"
+            },
+            "sats": {
+              "type": "number"
+            }
+          }
+        },
+        "total_volume": {
+          "type": "object",
+          "fields": {
+            "btc": {
+              "type": "number"
+            },
+            "eth": {
+              "type": "number"
+            },
+            "ltc": {
+              "type": "number"
+            },
+            "bch": {
+              "type": "number"
+            },
+            "bnb": {
+              "type": "number"
+            },
+            "eos": {
+              "type": "number"
+            },
+            "xrp": {
+              "type": "number"
+            },
+            "xlm": {
+              "type": "number"
+            },
+            "link": {
+              "type": "number"
+            },
+            "dot": {
+              "type": "number"
+            },
+            "yfi": {
+              "type": "number"
+            },
+            "sol": {
+              "type": "number"
+            },
+            "usd": {
+              "type": "number"
+            },
+            "aed": {
+              "type": "number"
+            },
+            "ars": {
+              "type": "number"
+            },
+            "aud": {
+              "type": "number"
+            },
+            "bdt": {
+              "type": "number"
+            },
+            "bhd": {
+              "type": "number"
+            },
+            "bmd": {
+              "type": "number"
+            },
+            "brl": {
+              "type": "number"
+            },
+            "cad": {
+              "type": "number"
+            },
+            "chf": {
+              "type": "number"
+            },
+            "clp": {
+              "type": "number"
+            },
+            "cny": {
+              "type": "number"
+            },
+            "czk": {
+              "type": "number"
+            },
+            "dkk": {
+              "type": "number"
+            },
+            "eur": {
+              "type": "number"
+            },
+            "gbp": {
+              "type": "number"
+            },
+            "gel": {
+              "type": "number"
+            },
+            "hkd": {
+              "type": "number"
+            },
+            "huf": {
+              "type": "number"
+            },
+            "idr": {
+              "type": "number"
+            },
+            "ils": {
+              "type": "number"
+            },
+            "inr": {
+              "type": "number"
+            },
+            "jpy": {
+              "type": "number"
+            },
+            "krw": {
+              "type": "number"
+            },
+            "kwd": {
+              "type": "number"
+            },
+            "lkr": {
+              "type": "number"
+            },
+            "mmk": {
+              "type": "number"
+            },
+            "mxn": {
+              "type": "number"
+            },
+            "myr": {
+              "type": "number"
+            },
+            "ngn": {
+              "type": "number"
+            },
+            "nok": {
+              "type": "number"
+            },
+            "nzd": {
+              "type": "number"
+            },
+            "php": {
+              "type": "number"
+            },
+            "pkr": {
+              "type": "number"
+            },
+            "pln": {
+              "type": "number"
+            },
+            "rub": {
+              "type": "number"
+            },
+            "sar": {
+              "type": "number"
+            },
+            "sek": {
+              "type": "number"
+            },
+            "sgd": {
+              "type": "number"
+            },
+            "thb": {
+              "type": "number"
+            },
+            "try": {
+              "type": "number"
+            },
+            "twd": {
+              "type": "number"
+            },
+            "uah": {
+              "type": "number"
+            },
+            "vef": {
+              "type": "number"
+            },
+            "vnd": {
+              "type": "number"
+            },
+            "zar": {
+              "type": "number"
+            },
+            "xdr": {
+              "type": "number"
+            },
+            "xag": {
+              "type": "number"
+            },
+            "xau": {
+              "type": "number"
+            },
+            "bits": {
+              "type": "number"
+            },
+            "sats": {
+              "type": "number"
+            }
+          }
+        },
+        "market_cap_percentage": {
+          "type": "object",
+          "fields": {
+            "btc": {
+              "type": "number"
+            },
+            "eth": {
+              "type": "number"
+            },
+            "usdt": {
+              "type": "number"
+            },
+            "usdc": {
+              "type": "number"
+            },
+            "bnb": {
+              "type": "number"
+            },
+            "xrp": {
+              "type": "number"
+            },
+            "sol": {
+              "type": "number"
+            },
+            "figr_heloc": {
+              "type": "number"
+            },
+            "trx": {
+              "type": "number"
+            },
+            "zec": {
+              "type": "number"
+            }
+          }
+        },
+        "market_cap_change_percentage_24h_usd": {
+          "type": "number"
+        },
+        "volume_change_percentage_24h_usd": {
+          "type": "number"
+        },
+        "updated_at": {
+          "type": "number"
+        },
+        "fear_and_greed_index": {
+          "type": "object",
+          "fields": {
+            "value": {
+              "type": "number"
+            },
+            "sentiment": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "assertions": {
+        "global_http_200": true,
+        "global_documented_fields_returned": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "data"
+        ]
+      }
+    },
+    {
+      "key": "trending",
+      "path": "/search/trending?show_max=coins",
+      "http_status": 200,
+      "coins_count": 30,
+      "jup_observed_in_trending": false,
+      "documented_fields": {
+        "coins": {
+          "presence": "PRESENT",
+          "type": "array<object>"
+        }
+      },
+      "observed_first_row_fields": {
+        "item": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "string"
+            },
+            "coin_id": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "market_cap_rank": {
+              "type": "number"
+            },
+            "thumb": {
+              "type": "string"
+            },
+            "small": {
+              "type": "string"
+            },
+            "large": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "price_btc": {
+              "type": "number"
+            },
+            "score": {
+              "type": "number"
+            },
+            "data": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "observed_first_item_fields": {
+        "id": {
+          "type": "string"
+        },
+        "coin_id": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "market_cap_rank": {
+          "type": "number"
+        },
+        "thumb": {
+          "type": "string"
+        },
+        "small": {
+          "type": "string"
+        },
+        "large": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "price_btc": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "data": {
+          "type": "object",
+          "fields": {
+            "price": {
+              "type": "number"
+            },
+            "price_btc": {
+              "type": "string"
+            },
+            "price_change_percentage_24h": {
+              "type": "object"
+            },
+            "market_cap": {
+              "type": "string"
+            },
+            "market_cap_btc": {
+              "type": "string"
+            },
+            "total_volume": {
+              "type": "string"
+            },
+            "total_volume_btc": {
+              "type": "string"
+            },
+            "sparkline": {
+              "type": "string"
+            },
+            "content": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "assertions": {
+        "trending_http_200": true,
+        "trending_coins_list_returned": true,
+        "trending_item_object_shape_recordable": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "categories",
+          "coins",
+          "nfts",
+          "rwas"
+        ]
+      }
+    },
+    {
+      "key": "poolDetail",
+      "path": "/onchain/networks/solana/pools/C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg?include=base_token,quote_token,dex&include_composition=true",
+      "http_status": 200,
+      "included_record_count": 3,
+      "documented_fields": {
+        "address": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "reserve_in_usd": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "volume_usd": {
+          "presence": "PRESENT",
+          "type": "object"
+        },
+        "transactions": {
+          "presence": "PRESENT",
+          "type": "object"
+        },
+        "price_change_percentage": {
+          "presence": "PRESENT",
+          "type": "object"
+        }
+      },
+      "observed_attribute_fields": {
+        "base_token_price_usd": {
+          "type": "string"
+        },
+        "base_token_price_native_currency": {
+          "type": "string"
+        },
+        "base_token_balance": {
+          "type": "string"
+        },
+        "base_token_liquidity_usd": {
+          "type": "string"
+        },
+        "quote_token_price_usd": {
+          "type": "string"
+        },
+        "quote_token_price_native_currency": {
+          "type": "string"
+        },
+        "quote_token_balance": {
+          "type": "string"
+        },
+        "quote_token_liquidity_usd": {
+          "type": "string"
+        },
+        "base_token_price_quote_token": {
+          "type": "string"
+        },
+        "quote_token_price_base_token": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pool_name": {
+          "type": "string"
+        },
+        "pool_fee_percentage": {
+          "type": "null"
+        },
+        "pool_created_at": {
+          "type": "string"
+        },
+        "fdv_usd": {
+          "type": "string"
+        },
+        "market_cap_usd": {
+          "type": "string"
+        },
+        "price_change_percentage": {
+          "type": "object",
+          "fields": {
+            "m5": {
+              "type": "string"
+            },
+            "m15": {
+              "type": "string"
+            },
+            "m30": {
+              "type": "string"
+            },
+            "h1": {
+              "type": "string"
+            },
+            "h6": {
+              "type": "string"
+            },
+            "h24": {
+              "type": "string"
+            }
+          }
+        },
+        "transactions": {
+          "type": "object",
+          "fields": {
+            "m5": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            },
+            "m15": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            },
+            "m30": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            },
+            "h1": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            },
+            "h6": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            },
+            "h24": {
+              "type": "object",
+              "fields": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "buyers": {
+                  "type": "number"
+                },
+                "sellers": {
+                  "type": "number"
+                },
+                "unique_traders": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "volume_usd": {
+          "type": "object",
+          "fields": {
+            "m5": {
+              "type": "string"
+            },
+            "m15": {
+              "type": "string"
+            },
+            "m30": {
+              "type": "string"
+            },
+            "h1": {
+              "type": "string"
+            },
+            "h6": {
+              "type": "string"
+            },
+            "h24": {
+              "type": "string"
+            }
+          }
+        },
+        "reserve_in_usd": {
+          "type": "string"
+        },
+        "locked_liquidity_percentage": {
+          "type": "null"
+        }
+      },
+      "assertions": {
+        "pool_detail_http_200": true,
+        "pool_detail_attributes_returned": true,
+        "pool_detail_address_matches_target": true,
+        "pool_detail_documented_fields_returned": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "data",
+          "included"
+        ]
+      }
+    },
+    {
+      "key": "poolOhlcv",
+      "path": "/onchain/networks/solana/pools/C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg/ohlcv/minute?aggregate=15&include_empty_intervals=true&limit=99&currency=usd",
+      "http_status": 200,
+      "row_count": 99,
+      "limit": 99,
+      "column_entry_types": {
+        "timestamp": "number",
+        "open": "number",
+        "high": "number",
+        "low": "number",
+        "close": "number",
+        "volume": "number"
+      },
+      "observed_attribute_fields": {
+        "ohlcv_list": {
+          "type": "array<array>"
+        }
+      },
+      "assertions": {
+        "ohlcv_http_200": true,
+        "ohlcv_list_non_empty": true,
+        "ohlcv_rows_six_columns_number_or_null": true,
+        "ohlcv_row_count_within_limit": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "data",
+          "meta"
+        ]
+      }
+    },
+    {
+      "key": "marketChart",
+      "path": "/coins/jupiter-exchange-solana/market_chart/range?vs_currency=usd&from=1795824478&to=1796429278",
+      "http_status": 200,
+      "window_days": 7,
+      "row_count": 168,
+      "price_value_types": "number",
+      "documented_fields": {
+        "prices": {
+          "presence": "PRESENT",
+          "type": "array<array>"
+        },
+        "market_caps": {
+          "presence": "PRESENT",
+          "type": "array<array>"
+        },
+        "total_volumes": {
+          "presence": "PRESENT",
+          "type": "array<array>"
+        }
+      },
+      "assertions": {
+        "market_chart_http_200": true,
+        "market_chart_prices_returned_non_empty": true,
+        "market_chart_prices_timestamp_value_pairs": true,
+        "market_chart_documented_series_returned": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "market_caps",
+          "prices",
+          "total_volumes"
+        ]
+      }
+    },
+    {
+      "key": "poolTrades",
+      "path": "/onchain/networks/solana/pools/C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg/trades/range?from=1796425678&to=1796429278&include_anomalous=true&per_page=300",
+      "http_status": 200,
+      "window_seconds": 3600,
+      "per_page": 300,
+      "include_anomalous": true,
+      "pages_requested": 1,
+      "row_count": 300,
+      "row_envelope": "jsonapi { id, type, attributes } — documented fields live under attributes",
+      "cursor": {
+        "location": "meta.next_cursor",
+        "presence": "PRESENT",
+        "type": "string"
+      },
+      "documented_fields": {
+        "tx_hash": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "block_timestamp": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "kind": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "volume_in_usd": {
+          "presence": "PRESENT",
+          "type": "string"
+        },
+        "is_anomalous": {
+          "presence": "PRESENT",
+          "type": "boolean"
+        }
+      },
+      "documented_field_counts": {
+        "tx_hash": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 300
+        },
+        "block_timestamp": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 300
+        },
+        "kind": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 300
+        },
+        "volume_in_usd": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 300
+        },
+        "is_anomalous": {
+          "not_returned_rows": 0,
+          "null_rows": 0,
+          "sampled_rows": 300
+        }
+      },
+      "observed_first_row_fields": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "object",
+          "fields": {
+            "block_number": {
+              "type": "number"
+            },
+            "block_timestamp": {
+              "type": "string"
+            },
+            "tx_hash": {
+              "type": "string"
+            },
+            "tx_from_address": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "from_token_address": {
+              "type": "string"
+            },
+            "to_token_address": {
+              "type": "string"
+            },
+            "from_token_amount": {
+              "type": "string"
+            },
+            "to_token_amount": {
+              "type": "string"
+            },
+            "price_from_in_usd": {
+              "type": "string"
+            },
+            "price_to_in_usd": {
+              "type": "string"
+            },
+            "price_from_in_currency_token": {
+              "type": "string"
+            },
+            "price_to_in_currency_token": {
+              "type": "string"
+            },
+            "volume_in_usd": {
+              "type": "string"
+            },
+            "is_anomalous": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "observed_key_union": [
+        "block_number",
+        "block_timestamp",
+        "from_token_address",
+        "from_token_amount",
+        "is_anomalous",
+        "kind",
+        "price_from_in_currency_token",
+        "price_from_in_usd",
+        "price_to_in_currency_token",
+        "price_to_in_usd",
+        "to_token_address",
+        "to_token_amount",
+        "tx_from_address",
+        "tx_hash",
+        "volume_in_usd"
+      ],
+      "assertions": {
+        "trades_http_200": true,
+        "trades_rows_returned_non_empty": true,
+        "trades_documented_fields_returned": true,
+        "trades_page_within_cap": true
+      },
+      "response_shape": {
+        "parsed": "object",
+        "keys": [
+          "data",
+          "meta"
+        ]
+      }
+    }
+  ],
+  "schema_matches_expectations": true,
+  "category_slug_mapping": {
+    "coin_detail_categories": [
+      "Decentralized Exchange (DEX)",
+      "Exchange-based Tokens",
+      "Decentralized Finance (DeFi)",
+      "Perpetuals",
+      "Solana Ecosystem",
+      "Launchpad",
+      "GMCI DeFi Index",
+      "Dex Aggregator",
+      "GMCI Index",
+      "Made in USA",
+      "Unichain Ecosystem"
+    ],
+    "mapping_source": "recorded in the categories endpoint run of this gate",
+    "mapped": null,
+    "unmapped": [
+      "Decentralized Exchange (DEX)",
+      "Exchange-based Tokens",
+      "Decentralized Finance (DeFi)",
+      "Perpetuals",
+      "Solana Ecosystem",
+      "Launchpad",
+      "GMCI DeFi Index",
+      "Dex Aggregator",
+      "GMCI Index",
+      "Made in USA",
+      "Unichain Ecosystem"
+    ],
+    "note": "Slug ids are mapped in Task 25 product code; the gate records mapping feasibility metadata only."
+  }
+}

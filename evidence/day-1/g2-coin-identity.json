@@ -1,0 +1,44 @@
+{
+  "gate": "G2",
+  "name": "coin-identity",
+  "checked_at": "2026-12-04T22:26:10.627Z",
+  "network": "solana",
+  "target": {
+    "coin_id": "jupiter-exchange-solana",
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+  },
+  "endpoints": {
+    "coin_detail": "/coins/jupiter-exchange-solana?localization=false&tickers=false&market_data=false&sparkline=false",
+    "token_info": "/onchain/networks/solana/tokens/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN/info"
+  },
+  "auth": "credential header (value redacted)",
+  "query_string_credentials_used": false,
+  "coin_status": 200,
+  "token_info_status": 200,
+  "coin_side": {
+    "id": "jupiter-exchange-solana",
+    "symbol": "jup",
+    "asset_platform_id": "solana",
+    "platforms_solana": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "detail_platform_solana_decimal_place": 6
+  },
+  "token_side": {
+    "address": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "coingecko_coin_id": "jupiter-exchange-solana",
+    "decimals": 6,
+    "symbol": "JUP",
+    "name": "Jupiter"
+  },
+  "assertions": {
+    "coin_http_200": true,
+    "token_info_http_200": true,
+    "coin_id_matches_target": true,
+    "coin_asset_platform_id_is_solana": true,
+    "coin_platforms_solana_is_target_mint": true,
+    "token_address_is_target_mint": true,
+    "token_coin_id_matches_coin_detail": true,
+    "coin_decimal_place_present_and_integer": true,
+    "token_decimals_present_and_integer": true,
+    "decimals_agree_across_sides": true
+  }
+}

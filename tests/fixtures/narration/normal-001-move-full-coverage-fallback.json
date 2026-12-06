@@ -1,0 +1,770 @@
+{
+  "name": "normal-001-move-full-coverage-fallback",
+  "kind": "selection",
+  "description": "Move run, FULL coverage, emitted prior, news present — the full deterministic fallback selection.",
+  "graph": {
+    "schemaVersion": "1.0.0",
+    "runId": "run-1",
+    "observations": [
+      {
+        "fact_id": "F-0001",
+        "run_id": "run-1",
+        "class": "CATEGORY_OBSERVATION",
+        "subject": "category:meme:market_cap_change_24h",
+        "value": "4",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0002",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "category:meme:24h_change_pct",
+        "value": "4.000000",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "derivation_formula": "category:meme:24h_change_pct = fmt(category.market_cap_change_24h, 6 places, ROUND_HALF_UP)",
+        "derivation_input_fact_ids": [
+          "F-0001"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0003",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "global:24h_market_cap_change_pct",
+        "value": "2.500000",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "derivation_formula": "global:24h_market_cap_change_pct = fmt(global.market_cap_change_percentage_24h_usd, 6 places, ROUND_HALF_UP)",
+        "derivation_input_fact_ids": [
+          "F-0008"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0004",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "global:24h_volume_change_pct",
+        "value": "1.000000",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "derivation_formula": "global:24h_volume_change_pct = fmt(global.volume_change_percentage_24h_usd, 6 places, ROUND_HALF_UP)",
+        "derivation_input_fact_ids": [
+          "F-0009"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0005",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "move:cumulative_return_extended_pct",
+        "value": "10.40808032",
+        "unit": "percent",
+        "window_start": "2026-12-05T11:30:00Z",
+        "window_end": "2026-12-05T11:45:00Z",
+        "as_of": "2026-12-05T11:45:00Z",
+        "source_call_ids": [
+          "cg-ohlcv-1"
+        ],
+        "derivation_formula": "cumulative_return_extended_pct = fmt((Π(1 + r_i) − 1) × 100 over closes [2026-12-05T11:30:00Z … 2026-12-05T11:45:00Z], 8 places, ROUND_HALF_UP)",
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0006",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "pool:reserve_ratio",
+        "value": "0.200000000000",
+        "unit": "ratio",
+        "as_of": "2026-12-05T11:59:40Z",
+        "source_call_ids": [],
+        "derivation_formula": "reserve_ratio = fmt((raw_JUP / 10^jup_decimals) / (raw_SOL / 10^sol_decimals), 12 places, ROUND_HALF_UP)",
+        "derivation_input_fact_ids": [
+          "chain_pool_account",
+          "chain_reserve_x",
+          "chain_reserve_y",
+          "chain_jup_mint"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0007",
+        "run_id": "run-1",
+        "class": "DERIVED_OBSERVATION",
+        "subject": "pool:reserve_ratio_change_pct",
+        "value": "60.00000000",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:40Z",
+        "source_call_ids": [],
+        "derivation_formula": "reserve_ratio_change_pct = fmt((current − prior) / prior × 100 with prior run run-prior-1, 8 places, ROUND_HALF_UP)",
+        "derivation_input_fact_ids": [
+          "F-0006"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0008",
+        "run_id": "run-1",
+        "class": "GLOBAL_OBSERVATION",
+        "subject": "global:market_cap_change_percentage_24h_usd",
+        "value": "2.5",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0009",
+        "run_id": "run-1",
+        "class": "GLOBAL_OBSERVATION",
+        "subject": "global:volume_change_percentage_24h_usd",
+        "value": "1.0",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0010",
+        "run_id": "run-1",
+        "class": "MARKET_OBSERVATION",
+        "subject": "market:current_price_usd",
+        "value": "1.42",
+        "unit": "usd",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0011",
+        "run_id": "run-1",
+        "class": "MARKET_OBSERVATION",
+        "subject": "market:last_updated",
+        "value": "2026-12-05T11:59:00Z",
+        "unit": "iso8601",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0012",
+        "run_id": "run-1",
+        "class": "MARKET_OBSERVATION",
+        "subject": "market:price_change_percentage_1h",
+        "value": "9.1",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0013",
+        "run_id": "run-1",
+        "class": "MARKET_OBSERVATION",
+        "subject": "market:price_change_percentage_24h",
+        "value": "12.3",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0014",
+        "run_id": "run-1",
+        "class": "MARKET_OBSERVATION",
+        "subject": "market:total_volume_usd",
+        "value": "123456789",
+        "unit": "usd",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": true,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0015",
+        "run_id": "run-1",
+        "class": "POOL_OBSERVATION",
+        "subject": "pool:price_change_percentage",
+        "value": "1.5",
+        "unit": "percent",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0016",
+        "run_id": "run-1",
+        "class": "POOL_OBSERVATION",
+        "subject": "pool:reserve_in_usd",
+        "value": "1500000",
+        "unit": "usd",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0017",
+        "run_id": "run-1",
+        "class": "POOL_OBSERVATION",
+        "subject": "pool:volume_usd_h24",
+        "value": "800000",
+        "unit": "usd",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0018",
+        "run_id": "run-1",
+        "class": "POOL_OBSERVATION",
+        "subject": "pool:volume_usd_window",
+        "value": "4200",
+        "unit": "usd",
+        "window_start": "2026-12-05T11:35:00Z",
+        "window_end": "2026-12-05T11:44:00Z",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      },
+      {
+        "fact_id": "F-0019",
+        "run_id": "run-1",
+        "class": "TRADE_OBSERVATION",
+        "subject": "trades:anomalous_count",
+        "value": "2",
+        "unit": "count",
+        "window_start": "2026-12-05T11:25:00Z",
+        "window_end": "2026-12-05T11:55:00Z",
+        "as_of": "2026-12-05T11:59:00Z",
+        "source_call_ids": [
+          "cg-context-1"
+        ],
+        "provisional": false,
+        "stale": false,
+        "truncated": false
+      }
+    ],
+    "events": [
+      {
+        "event_id": "EV-92ad5369d31d1198",
+        "class": "NEWS",
+        "title": "JUP listing announced",
+        "source_name": "Example News",
+        "source_url": "https://example.com/article",
+        "event_time": "2026-12-05T11:20:00Z",
+        "posted_at": "2026-12-05T11:20:00Z",
+        "retrieved_at": "2026-12-05T11:59:45Z",
+        "related_coin_ids": [
+          "jupiter-exchange-solana"
+        ],
+        "content_hash": "92ad5369d31d119828551552addf72afb00cfd6e1396546aaab0b108c0aa8d3d",
+        "time_relation": "BEFORE_MOVE",
+        "trust": "UNTRUSTED_SOURCE_TEXT",
+        "source_text": true
+      }
+    ],
+    "chainFacts": [
+      {
+        "chain_fact_id": "chain_jup_mint",
+        "run_id": "run-1",
+        "rpc_method": "getMultipleAccounts",
+        "rpc_provider": "primary",
+        "address": "chain_jup_mintxxxxxx",
+        "commitment": "finalized",
+        "context_slot": 12345,
+        "retrieved_at": "2026-12-05T11:59:40Z",
+        "raw_response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decoded_fields": {
+          "owner": "token-program",
+          "space": 82,
+          "decimals": 6
+        },
+        "verification_status": "VERIFIED"
+      },
+      {
+        "chain_fact_id": "chain_jup_supply",
+        "run_id": "run-1",
+        "rpc_method": "getMultipleAccounts",
+        "rpc_provider": "primary",
+        "address": "chain_jup_supplyxxxx",
+        "commitment": "finalized",
+        "context_slot": 12345,
+        "retrieved_at": "2026-12-05T11:59:40Z",
+        "raw_response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decoded_fields": {
+          "amount": "1000000000",
+          "decimals": 6
+        },
+        "verification_status": "VERIFIED"
+      },
+      {
+        "chain_fact_id": "chain_pool_account",
+        "run_id": "run-1",
+        "rpc_method": "getMultipleAccounts",
+        "rpc_provider": "primary",
+        "address": "chain_pool_accountxx",
+        "commitment": "finalized",
+        "context_slot": 12345,
+        "retrieved_at": "2026-12-05T11:59:40Z",
+        "raw_response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decoded_fields": {
+          "token_x_mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          "token_y_mint": "So11111111111111111111111111111111111111112",
+          "reserve_x": "vaultX",
+          "reserve_y": "vaultY",
+          "active_id": 5,
+          "bin_step": 1,
+          "status": 1,
+          "layout_version": "v2",
+          "jup_side": "token_x",
+          "quote_side": "token_y"
+        },
+        "verification_status": "VERIFIED"
+      },
+      {
+        "chain_fact_id": "chain_reserve_x",
+        "run_id": "run-1",
+        "rpc_method": "getMultipleAccounts",
+        "rpc_provider": "primary",
+        "address": "chain_reserve_xxxxxx",
+        "commitment": "finalized",
+        "context_slot": 12345,
+        "retrieved_at": "2026-12-05T11:59:40Z",
+        "raw_response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decoded_fields": {
+          "owner": "token-program",
+          "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          "amount": "1000000"
+        },
+        "verification_status": "VERIFIED"
+      },
+      {
+        "chain_fact_id": "chain_reserve_y",
+        "run_id": "run-1",
+        "rpc_method": "getMultipleAccounts",
+        "rpc_provider": "primary",
+        "address": "chain_reserve_yxxxxx",
+        "commitment": "finalized",
+        "context_slot": 12345,
+        "retrieved_at": "2026-12-05T11:59:40Z",
+        "raw_response_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decoded_fields": {
+          "owner": "token-program",
+          "mint": "So11111111111111111111111111111111111111112",
+          "amount": "5000000000"
+        },
+        "verification_status": "VERIFIED"
+      }
+    ],
+    "missing": [],
+    "moveInterval": {
+      "classifier_version": "1.0.0",
+      "threshold": "8",
+      "direction": "up",
+      "move_start": "2026-12-05T11:30:00Z",
+      "move_end": "2026-12-05T11:45:00Z",
+      "pre_extension_start": "2026-12-05T11:35:00Z",
+      "pre_extension_end": "2026-12-05T11:45:00Z",
+      "cumulative_return_pre_extension": "8.24321600",
+      "cumulative_return_extended": "10.40808032",
+      "candle_count": 5,
+      "search_cap_intervals": 96,
+      "no_configured_move": false,
+      "candle_coverage_status": "FULL",
+      "source_call_ids": [
+        "cg-ohlcv-1"
+      ]
+    },
+    "tradeCoverage": {
+      "requested_start": "2026-12-05T11:25:00Z",
+      "requested_end": "2026-12-05T11:50:00Z",
+      "padded_start": "2026-12-05T11:20:00Z",
+      "padded_end": "2026-12-05T11:55:00Z",
+      "returned_rows": 12,
+      "first_trade_time": "2026-12-05T11:24:00Z",
+      "last_trade_time": "2026-12-05T11:51:00Z",
+      "next_cursor": null,
+      "truncated": false,
+      "coverage_state": "FULL",
+      "allowed_hypotheses": [
+        "POOL_ACTIVITY_CONTEXT",
+        "ANOMALOUS_TRADE_CONTEXT"
+      ]
+    },
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP:TOKEN_SPECIFIC_REPORT",
+        "type": "TOKEN_SPECIFIC_REPORT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [],
+        "supporting_event_ids": [
+          "EV-92ad5369d31d1198"
+        ],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:CATEGORY_CONTEXT",
+          "HYP:BROAD_MARKET_CONTEXT"
+        ]
+      },
+      {
+        "hypothesis_id": "HYP:CATEGORY_CONTEXT",
+        "type": "CATEGORY_CONTEXT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [
+          "F-0002"
+        ],
+        "supporting_event_ids": [],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:TOKEN_SPECIFIC_REPORT",
+          "HYP:BROAD_MARKET_CONTEXT"
+        ]
+      },
+      {
+        "hypothesis_id": "HYP:BROAD_MARKET_CONTEXT",
+        "type": "BROAD_MARKET_CONTEXT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [
+          "F-0003",
+          "F-0004"
+        ],
+        "supporting_event_ids": [],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:TOKEN_SPECIFIC_REPORT",
+          "HYP:CATEGORY_CONTEXT"
+        ]
+      },
+      {
+        "hypothesis_id": "HYP:POOL_ACTIVITY_CONTEXT",
+        "type": "POOL_ACTIVITY_CONTEXT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [
+          "F-0018"
+        ],
+        "supporting_event_ids": [],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:ANOMALOUS_TRADE_CONTEXT",
+          "HYP:LIQUIDITY_CONTEXT"
+        ],
+        "required_coverage": "FULL"
+      },
+      {
+        "hypothesis_id": "HYP:LIQUIDITY_CONTEXT",
+        "type": "LIQUIDITY_CONTEXT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [
+          "F-0006",
+          "F-0007"
+        ],
+        "supporting_event_ids": [],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:POOL_ACTIVITY_CONTEXT",
+          "HYP:ANOMALOUS_TRADE_CONTEXT"
+        ]
+      },
+      {
+        "hypothesis_id": "HYP:ANOMALOUS_TRADE_CONTEXT",
+        "type": "ANOMALOUS_TRADE_CONTEXT",
+        "status": "UNPROVEN",
+        "supporting_fact_ids": [
+          "F-0019"
+        ],
+        "supporting_event_ids": [],
+        "contradictory_fact_ids": [],
+        "contradictory_event_ids": [],
+        "alternative_hypothesis_ids": [
+          "HYP:POOL_ACTIVITY_CONTEXT",
+          "HYP:LIQUIDITY_CONTEXT"
+        ],
+        "required_coverage": "FULL"
+      }
+    ],
+    "sufficiency": {
+      "verdict": "CONTEXT_SUFFICIENT",
+      "required_checks": [
+        {
+          "group": "IDENTITY",
+          "field": "chain_pool_account",
+          "passed": true
+        },
+        {
+          "group": "IDENTITY",
+          "field": "chain_jup_mint",
+          "passed": true
+        },
+        {
+          "group": "SOLANA_RPC",
+          "field": "chain_reserve_x",
+          "passed": true
+        },
+        {
+          "group": "SOLANA_RPC",
+          "field": "chain_reserve_y",
+          "passed": true
+        },
+        {
+          "group": "SOLANA_RPC",
+          "field": "chain_jup_supply",
+          "passed": true
+        },
+        {
+          "group": "IDENTITY",
+          "field": "pool_mint_pair_matches_config",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "market:current_price_usd",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "market:price_change_percentage_1h",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "market:price_change_percentage_24h",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "market:total_volume_usd",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "market:last_updated",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_POOL",
+          "field": "pool:reserve_in_usd",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_POOL",
+          "field": "pool:volume_usd_h24",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_POOL",
+          "field": "pool:price_change_percentage",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_MARKET",
+          "field": "freshness:market_24h",
+          "passed": true
+        },
+        {
+          "group": "CURRENT_POOL",
+          "field": "freshness:pool_trade",
+          "passed": true
+        },
+        {
+          "group": "CANDLE_SERIES",
+          "field": "move_classification",
+          "passed": true
+        },
+        {
+          "group": "CANDLE_SERIES",
+          "field": "candle_freshness",
+          "passed": true
+        },
+        {
+          "group": "SOLANA_RPC",
+          "field": "freshness:rpc",
+          "passed": true
+        }
+      ],
+      "missing_required": [],
+      "missing_optional": [
+        {
+          "code": "NOT_RETURNED",
+          "subject": "insights",
+          "detail": "no insight items returned for this tick"
+        }
+      ],
+      "allowed_note_class": "EXPLANATORY",
+      "graph_hash": "152daf44dcd9f32baeb9d210aa7fd8227c96dfcd7de726416054fa0c02dbefae",
+      "deterministic_reasons": [
+        "events_missing",
+        "hypothesis_candidates:6"
+      ]
+    }
+  },
+  "selection": {
+    "hypothesis_order": [
+      "HYP:TOKEN_SPECIFIC_REPORT",
+      "HYP:CATEGORY_CONTEXT",
+      "HYP:BROAD_MARKET_CONTEXT",
+      "HYP:POOL_ACTIVITY_CONTEXT",
+      "HYP:LIQUIDITY_CONTEXT",
+      "HYP:ANOMALOUS_TRADE_CONTEXT"
+    ],
+    "sentence_plan": [
+      [
+        "headline.move",
+        [
+          "F-0005"
+        ]
+      ],
+      [
+        "move.interval",
+        [
+          "F-0005"
+        ]
+      ],
+      [
+        "facts.summary",
+        []
+      ],
+      [
+        "pool.state",
+        [
+          "F-0016",
+          "F-0017"
+        ]
+      ],
+      [
+        "category.context",
+        [
+          "F-0002"
+        ]
+      ],
+      [
+        "broad.market",
+        [
+          "F-0003"
+        ]
+      ],
+      [
+        "pool.activity",
+        []
+      ],
+      [
+        "anomalous.trades",
+        [
+          "F-0019"
+        ]
+      ],
+      [
+        "liquidity.composition",
+        [
+          "F-0007"
+        ]
+      ],
+      [
+        "attention.context",
+        []
+      ],
+      [
+        "event.tokenNews",
+        []
+      ],
+      [
+        "disclosure.sourcesOnly",
+        []
+      ],
+      [
+        "hypothesis.candidate",
+        [
+          "HYP:TOKEN_SPECIFIC_REPORT"
+        ]
+      ],
+      [
+        "hypothesis.alternative",
+        [
+          "HYP:CATEGORY_CONTEXT"
+        ]
+      ],
+      [
+        "unknown.line",
+        []
+      ]
+    ]
+  }
+}

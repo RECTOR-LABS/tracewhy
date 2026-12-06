@@ -1,0 +1,65 @@
+{
+  "gate": "G7",
+  "name": "event-availability",
+  "checked_at": "2026-12-05T01:23:09.080Z",
+  "target": {
+    "coin_id": "jupiter-exchange-solana"
+  },
+  "insight_window": {
+    "from": "2026-12-04",
+    "to": "2026-12-05",
+    "timezone": "UTC"
+  },
+  "endpoints": {
+    "news": "/news?coin_id=jupiter-exchange-solana&type=news&page=1&per_page=20",
+    "insights": "/insights?coin_id=jupiter-exchange-solana&from=2026-12-04&to=2026-12-05&page=1&per_page=20"
+  },
+  "auth": "credential header (value redacted)",
+  "query_string_credentials_used": false,
+  "spacing_ms_between_calls": 2000,
+  "feeds": {
+    "news": {
+      "endpoint": "/news?coin_id=jupiter-exchange-solana&type=news&page=1&per_page=20",
+      "status": 200,
+      "available": true,
+      "item_count": 20,
+      "items_exist": true,
+      "assertions": {
+        "all_items_have_posted_at": true,
+        "all_posted_at_usable_iso8601_timestamps": true,
+        "all_items_have_related_coin_ids": true,
+        "related_coin_ids_all_strings": true
+      },
+      "missing": null,
+      "plan_availability": "available",
+      "first_posted_at": "2026-11-16T14:24:32.000Z",
+      "last_posted_at": "2026-12-03T18:27:26.000Z",
+      "items_related_to_target_coin": 20
+    },
+    "insights": {
+      "endpoint": "/insights?coin_id=jupiter-exchange-solana&from=2026-12-04&to=2026-12-05&page=1&per_page=20",
+      "status": 200,
+      "available": true,
+      "item_count": 0,
+      "items_exist": false,
+      "assertions": {
+        "insights_window_filter_honored": true
+      },
+      "missing": null,
+      "plan_availability": "available",
+      "wider_window_probe": {
+        "endpoint": "/insights?coin_id=jupiter-exchange-solana&from=2026-11-05&to=2026-12-05&page=1&per_page=20",
+        "from": "2026-11-05",
+        "to": "2026-12-05",
+        "status": 200,
+        "item_count": 20,
+        "first_posted_at": "2026-11-16T10:56:02.288Z",
+        "last_posted_at": "2026-12-03T14:56:45.821Z",
+        "filter_honored": true,
+        "conclusion": "primary_window_genuinely_empty"
+      }
+    }
+  },
+  "insights_plan_availability": "available",
+  "optional_missing_feeds": []
+}

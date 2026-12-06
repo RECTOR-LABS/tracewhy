@@ -1,0 +1,120 @@
+{
+  "gate": "G12",
+  "name": "ws-probe",
+  "checked_at": "2026-12-05T02:01:48.497Z",
+  "contract": "SPEC-BE §3 G12; ADR-2 outcome slot; plan Task 9",
+  "target": {
+    "coin_id": "jupiter-exchange-solana",
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "network": "solana"
+  },
+  "ratified_default": "reject",
+  "adopt_threshold": "WS frames confirmed for the pool AND WS p50 at least 2x faster than REST p50",
+  "docs_discovery": {
+    "docs_url": "https://docs.coingecko.com/websocket/onchaintrade.md",
+    "http_status": 200,
+    "wss_candidates_found": 1,
+    "advertised_ws_url_template": "wss://stream.coingecko.com/v1?x_cg_pro_api_key=YOUR_KEY",
+    "advertised_ws_url_host": "stream.coingecko.com",
+    "auth_query_param_documented": true,
+    "auth_header_documented": true,
+    "confirmed": true
+  },
+  "auth": "credential in the documented WS handshake query param (value redacted here; header variant unusable — standard WebSocket client sends no custom handshake headers)",
+  "query_string_credentials_used": true,
+  "probe_window": {
+    "start": "2026-12-05T02:01:48.497Z",
+    "end": "2026-12-05T02:06:48.497Z",
+    "duration_s": 300,
+    "rest_poll_interval_s": 15
+  },
+  "connection": {
+    "connected_at": "2026-12-05T02:01:49.373Z",
+    "welcome_received": true,
+    "channel_subscribe_sent": true,
+    "subscription_confirmed": true,
+    "set_pools_sent": true,
+    "set_pools_acked": true,
+    "ack_mentions_pool": true,
+    "control_codes": {
+      "2000": 1
+    },
+    "protocol_pings": 29,
+    "reconnects_used": 0,
+    "closes": [
+      {
+        "at": "2026-12-05T02:06:48.747Z",
+        "code": 1005,
+        "clean": true,
+        "reason": ""
+      }
+    ],
+    "errors": []
+  },
+  "ws": {
+    "channel": "G2",
+    "frames_pool": 0,
+    "frames_confirmed": false,
+    "frames_other_pool": 0,
+    "lag_measure": "frame receive time minus frame last_updated_at (ms, provider event timestamp)",
+    "lag_samples": 0,
+    "lag_p50_ms": null,
+    "lag_p95_ms": null,
+    "lag_min_ms": null,
+    "lag_max_ms": null,
+    "negative_lags": 0
+  },
+  "rest": {
+    "endpoint": "/onchain/networks/solana/pools/C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg/trades/range",
+    "query": "from={now-300s}&to={now}&include_anomalous=true&per_page=300 (rolling 5-minute window; G6-pinned endpoint form)",
+    "calls": 20,
+    "successes": 20,
+    "failures": 0,
+    "http_status_counts": {
+      "200": 20
+    },
+    "rows_total": 119,
+    "retries_gt_1_attempt": 0,
+    "round_trip_measure": "cgFetch call wall time per poll (ms); includes bounded 429 retry waits when attempts>1",
+    "round_trip_p50_ms": 364.14,
+    "round_trip_p95_ms": 771.68,
+    "freshness_lag_measure": "response received minus newest row block_timestamp (ms, chain time)",
+    "freshness_lag_p50_ms": 214840,
+    "freshness_lag_p95_ms": 288621.9,
+    "per_call_wall_ms": [
+      371.22,
+      371.26,
+      369.61,
+      394.46,
+      346.34,
+      917.88,
+      763.99,
+      358.66,
+      356.83,
+      370.89,
+      399.49,
+      340.86,
+      332.73,
+      335.47,
+      328.16,
+      333,
+      386.72,
+      337.45,
+      452.68,
+      329.11
+    ]
+  },
+  "comparison": {
+    "ws_p50_ms": null,
+    "ws_p95_ms": null,
+    "rest_p50_ms": 364.14,
+    "rest_p95_ms": 771.68,
+    "ws_to_rest_p50_ratio": null
+  },
+  "decision": "reject",
+  "decision_basis": "ratified default stands: benefit threshold not demonstrated (frames confirmed=false or WS p50 not at least 2x faster than REST p50)",
+  "probe_valid": true,
+  "evidence_plane_after_decision": "REST regardless (ADR-2)",
+  "note": "WS latency uses the documented frame event timestamp (t); REST latency uses poll round trip. Both channels were sampled on the same 5-minute window schedule."
+}

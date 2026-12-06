@@ -1,0 +1,94 @@
+{
+  "gate": "G12",
+  "name": "ws-probe-window-1",
+  "record_type": "transcribed-secondary",
+  "provenance": {
+    "transcribed_by": "Task 9 implementer at review round 1, 2026-12-05",
+    "source_run": "first live run of scripts/gate/g12-ws-probe.mjs, connected 2026-12-05T01:52:44.191Z (pre-final-shutdown script revision; measurement path identical to the committed script)",
+    "why_transcribed": "the run's own evidence file was overwritten by the final committed-script run (g12-ws-probe.json, a quiet 0-frame window) before review; ADR-2 cites this window's frame-bearing numbers, so they are persisted here verbatim from the run's console summary and its evidence file as inspected in-session",
+    "script_delta_note": "in this run the REST loop ended one interval short of the 300 s window and the bounded reconnect (close 1005 at 01:57:28.959Z, ~285 s in) fired after summarization; every value below is the script's own measured output",
+    "not_transcribed": [
+      "checked_at",
+      "docs_discovery full block (host and both auth flags observed via the run's console line only; page-derived constants identical to g12-ws-probe.json)",
+      "rest.per_call_wall_ms"
+    ]
+  },
+  "target": {
+    "coin_id": "jupiter-exchange-solana",
+    "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    "network": "solana"
+  },
+  "ratified_default": "reject",
+  "adopt_threshold": "WS frames confirmed for the pool AND WS p50 at least 2x faster than REST p50",
+  "docs_discovery_observed": {
+    "advertised_ws_url_host": "stream.coingecko.com",
+    "auth_query_param_documented": true,
+    "auth_header_documented": true
+  },
+  "auth": "credential in the documented WS handshake query param (value redacted; header variant unusable — standard WebSocket client sends no custom handshake headers)",
+  "query_string_credentials_used": true,
+  "probe_window": {
+    "connected_at": "2026-12-05T01:52:44.191Z",
+    "duration_s": 300,
+    "rest_poll_interval_s": 15,
+    "note": "window start/end instants not transcribed; window = 300 s from just before the observed connect, ending before the abnormal close at 01:57:28.959Z (~285 s in)"
+  },
+  "connection": {
+    "connected_at": "2026-12-05T01:52:44.191Z",
+    "welcome_received": true,
+    "channel_subscribe_sent": true,
+    "subscription_confirmed": true,
+    "set_pools_sent": true,
+    "set_pools_acked": true,
+    "ack_mentions_pool": true,
+    "control_codes": { "2000": 1 },
+    "protocol_pings": 28,
+    "reconnects_used": 1,
+    "closes": [
+      { "at": "2026-12-05T01:57:28.959Z", "code": 1005, "clean": true, "reason": "" }
+    ],
+    "errors": []
+  },
+  "ws": {
+    "channel": "G2",
+    "frames_pool": 2,
+    "frames_confirmed": true,
+    "frames_other_pool": 0,
+    "lag_measure": "frame receive time minus frame last_updated_at (ms, provider event timestamp)",
+    "lag_samples": 2,
+    "lag_p50_ms": 24155.5,
+    "lag_p95_ms": 36438.25,
+    "lag_min_ms": 10508,
+    "lag_max_ms": 37803,
+    "negative_lags": 0
+  },
+  "rest": {
+    "endpoint": "/onchain/networks/solana/pools/C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg/trades/range",
+    "query": "from={now-300s}&to={now}&include_anomalous=true&per_page=300 (rolling 5-minute window; G6-pinned endpoint form)",
+    "calls": 20,
+    "successes": 20,
+    "failures": 0,
+    "http_status_counts": { "200": 20 },
+    "rows_total": 36,
+    "retries_gt_1_attempt": 0,
+    "round_trip_measure": "cgFetch call wall time per poll (ms); includes bounded 429 retry waits when attempts>1",
+    "round_trip_p50_ms": 361.82,
+    "round_trip_p95_ms": 583.52,
+    "freshness_lag_measure": "response received minus newest row block_timestamp (ms, chain time)",
+    "freshness_lag_p50_ms": 126241.5,
+    "freshness_lag_p95_ms": 254610.1
+  },
+  "comparison": {
+    "ws_p50_ms": 24155.5,
+    "ws_p95_ms": 36438.25,
+    "rest_p50_ms": 361.82,
+    "rest_p95_ms": 583.52,
+    "ws_to_rest_p50_ratio": 66.76
+  },
+  "decision": "reject",
+  "decision_basis": "ratified default stands: benefit threshold not demonstrated (frames confirmed=false or WS p50 not at least 2x faster than REST p50)",
+  "probe_valid": true,
+  "evidence_plane_after_decision": "REST regardless (ADR-2)",
+  "note": "WS latency uses the documented frame event timestamp (t); REST latency uses poll round trip. Both channels were sampled on the same 5-minute window schedule."
+}
