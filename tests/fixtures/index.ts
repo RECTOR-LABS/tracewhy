@@ -25,6 +25,7 @@ export type FixtureLayer =
   | 'replay'
   | 'status-enums'
   | 'security'
+  | 'delivery'
   | 'e2e';
 
 export interface FixtureEntry {
@@ -140,6 +141,15 @@ export const FIXTURE_INDEX: FixtureEntry[] = [
   { id: 'security/api-key-never-recorded', layer: 'security', specRef: 'SPEC-BE §18: the API key never appears in any recorded field or query string' },
   { id: 'security/allowlist-only-urls', layer: 'security', specRef: 'SPEC-BE §18: the transport never fetches a non-allowlist URL' },
   { id: 'security/source-text-sanitized-bounded', layer: 'security', specRef: 'SPEC-BE §12.2/§14: source text is HTML-stripped, control-char-free and length-capped before hashing' },
+
+  // --- delivery (Task 44; SPEC-BE §22, SPEC-UIUX §13) ---
+  { id: 'delivery/move-run-single-message', layer: 'delivery', specRef: 'SPEC-BE §22: a qualifying move run enqueues exactly one PENDING delivery (idempotent) and sends exactly one message' },
+  { id: 'delivery/quiet-and-replay-send-nothing', layer: 'delivery', specRef: 'SPEC-BE §22: quiet ticks and replays enqueue no delivery row and send nothing' },
+  { id: 'delivery/terminal-failure-non-explanatory', layer: 'delivery', specRef: 'SPEC-BE §22/§12.6: a TerminalFailure push carries the non-explanatory status token with no causal verb' },
+  { id: 'delivery/bounded-retry-backoff', layer: 'delivery', specRef: 'SPEC-BE §22: the [60, 300] s three-attempt ladder ends SENT or FAILED; run/publication rows stay byte-identical' },
+  { id: 'delivery/push-validation-fallback', layer: 'delivery', specRef: 'SPEC-BE §22/§16: push text failing the shared note validator publishes the deterministic minimal template' },
+  { id: 'delivery/token-sanitized-errors', layer: 'delivery', specRef: 'SPEC-BE §18/§22: the bot token never appears in any recorded error string or projection' },
+  { id: 'delivery/push-hygiene', layer: 'delivery', specRef: 'SPEC-BE §22/SPEC-UIUX §13: push text carries no emojis, no urgency styling, no attribution text' },
 
   // --- e2e (Task 39 matrix rows; SPEC-BE §20 end-to-end rows) ---
   { id: 'e2e/fresh-run', layer: 'e2e', specRef: 'SPEC-BE §20 e2e row: a fresh move run publishes SUCCEEDED/CONTEXT_SUFFICIENT with ten stage hashes' },

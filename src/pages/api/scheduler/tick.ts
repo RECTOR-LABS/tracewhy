@@ -21,10 +21,19 @@
  *   other run's identity;
  * - 500 `disposition: 'INTERRUPTED'` — pipeline crash mid-stage; the run
  *   stays RUNNING for recovery.
+ *
+ * Delivery (§22, Task 44): a first-attempt publication-push on a
+ * NEW_TICK_PUBLISH run posts strictly after this response returns, via
+ * `waitUntil` — the invocation path never blocks on delivery. Quiet ticks,
+ * replays, and every non-published disposition (DUPLICATE_NO_PUBLISH, and
+ * BUSY_SKIPPED per the T43 ruling of record) never trigger delivery.
  */
 
 import type { APIRoute } from 'astro';
 
+import { waitUntil } from '@vercel/functions';
+
+import { deliverNewPublication } from '../../../lib/delivery/worker';
 import { jsonError, jsonOk, requireBearer } from '../../../lib/http/bearer';
 import { invokeScheduledTick } from '../../../lib/scheduler/invocation';
 
@@ -35,6 +44,12 @@ export const GET: APIRoute = async ({ request }) => {
   const result = await invokeScheduledTick(process.env, { profile: 'production' });
   if (result.disposition === 'INTERRUPTED') {
     return jsonError(result, 500);
+  }
+  if (result.disposition === 'NEW_TICK_PUBLISH' && result.published && result.runId !== null) {
+    // Harness safety: `deliverNewPublication` returns before touching any
+    // state when the lane is unconfigured (tests carry no Telegram env), so
+    // a dropped waitUntil promise off Vercel performs nothing.
+    waitUntil(deliverNewPublication(process.env, result.runId));
   }
   return jsonOk(result);
 };
