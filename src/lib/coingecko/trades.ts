@@ -50,6 +50,14 @@ export interface TradesWindowInput {
   pool: string;
   startMs: number;
   endMs: number;
+  /**
+   * Calls this pipeline attempt may still spend on trades. When set, the walk
+   * counts against this attempt-scoped budget instead of the durable
+   * `acquisitions` rows — a resumed run re-executes its stages and must not
+   * inherit a killed attempt's rows against the §13 cap. Absent (Task 30
+   * callers): the durable per-run count gates, as before.
+   */
+  budgetRemaining?: number;
 }
 
 export interface TradesWindowResult {
@@ -97,8 +105,13 @@ export async function fetchTradesWindow(
   let cursor: string | undefined;
 
   for (;;) {
-    const recorded = await countRunAcquisitions(db, input.runId);
-    if (recorded >= MAX_RUN_ACQUISITIONS) {
+    // Attempt-scoped budget when supplied (resumed-run semantics); otherwise
+    // the durable per-run count gates, as before.
+    const budgetLeft =
+      input.budgetRemaining !== undefined
+        ? input.budgetRemaining
+        : MAX_RUN_ACQUISITIONS - (await countRunAcquisitions(db, input.runId));
+    if (budgetLeft <= 0) {
       // No real page response yet: a non-request must not masquerade as an
       // empty response, so fail closed. Mid-walk, the pages already carry a
       // real response and the un-walked non-null cursor reads TRUNCATED
@@ -106,6 +119,7 @@ export async function fetchTradesWindow(
       if (pages.length === 0) throw new TradesBudgetExhaustedError(input.runId);
       break;
     }
+    if (input.budgetRemaining !== undefined) input.budgetRemaining -= 1;
 
     const callParams: Record<string, string | number> = {
       pool: input.pool,

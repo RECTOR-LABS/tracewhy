@@ -51,6 +51,7 @@ import type {
   MissingDataRecord,
   MoveInterval,
   Observation,
+  Run,
   TradeCoverage,
 } from '../entities';
 
@@ -82,6 +83,15 @@ export type GraphInput = {
   globalContext: Observation[];
   trending: Observation | null;
   topMovers: Observation | null;
+  /**
+   * §6 terminal failure already decided upstream (Task 36's stage machine).
+   * Omitted/null derives the codes `deriveHardFailure` can decide from the
+   * inputs; a caller-decided code wins so pre-classification failures
+   * (`IDENTITY_MISMATCH`, `POOL_UNSUPPORTED`, `DEPENDENCY_UNAVAILABLE`,
+   * `THIN_LIQUIDITY`) still assemble an honest `NOT_EVALUATED` graph for
+   * their operational note.
+   */
+  hardFailure?: Exclude<Run['terminal_failure'], undefined> | null;
 };
 
 export type GraphInputs = {

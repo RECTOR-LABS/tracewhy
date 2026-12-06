@@ -422,6 +422,8 @@ export const RunSchema = z
     narration_status: NarrationStatus.optional(),
     sufficiency_verdict: SufficiencyVerdict.optional(),
     stage_timestamps: z.partialRecord(RunStage, z.string()).optional(),
+    // §5 rule 2: per-stage completion hash chain (Task 36's stage machine).
+    stage_hashes: z.partialRecord(RunStage, Sha256Hex).optional(),
     started_at: z.string().optional(),
     completed_at: z.string().optional(),
     lease_owner: z.string().optional(),

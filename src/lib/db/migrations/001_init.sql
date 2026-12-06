@@ -42,6 +42,9 @@ CREATE TABLE runs (
       'NEW_TICK_PUBLISH'
     )
   ),
+  -- §5 rule 2: each completed stage persists its stage hash before advancing
+  -- (canonical JSON map RunStage -> hash; Task 36's stage machine).
+  stage_hashes         TEXT,
   narration_status     TEXT CHECK (
     narration_status IN ('LLM_ACCEPTED', 'LLM_REJECTED', 'FALLBACK')
   ),

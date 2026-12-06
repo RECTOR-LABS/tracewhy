@@ -50,13 +50,16 @@ function poolTradeLimitSeconds(limits: FreshnessLimits): number {
   return Math.min(cap, Math.max(floor, p95_seconds + 60));
 }
 
+/** A field-group assessment: the provider timestamp reference guarantees a string acquisition instant. */
+export type FieldFreshnessAssessment = FreshnessAssessment & { acquisition_at: string };
+
 export function assessFreshness(
   group: FieldGroup,
   providerTs: string | null,
   acquiredAt: Date,
   limits: FreshnessLimits,
   tickTime?: Date,
-): FreshnessAssessment {
+): FieldFreshnessAssessment {
   if (group === 'rpc') {
     if (tickTime === undefined) {
       throw new TypeError('rpc freshness requires tickTime (retrieval within 120 s of the tick)');

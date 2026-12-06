@@ -57,6 +57,8 @@ import {
 import { QUOTE_MINT } from '../solana/verifier';
 import { buildGraphInputs, type GraphInput } from './inputs';
 
+export type { GraphInput };
+
 /** Liquidity-prior availability vocabulary (SPEC-BE §12.4 disclosures + materiality guard). */
 export const LIQUIDITY_PRIOR_STATUS = {
   EMITTED: 'EMITTED',
@@ -814,7 +816,9 @@ export function buildGraph(input: GraphInput): { graph: EvidenceGraph; graphHash
     coverage: input.coverage,
     freshness: input.freshness,
     liquidityPrior: input.liquidityPrior,
-    hardFailure: deriveHardFailure(input),
+    // A caller-decided §6 code (Task 36's stage machine) wins; otherwise the
+    // codes decidable from these inputs are derived here.
+    hardFailure: input.hardFailure ?? deriveHardFailure(input),
   };
   // §12.4 disclosure lands before hashing and sufficiency, so the record is
   // inside the graph hash and disclosed in `missing_optional`.
