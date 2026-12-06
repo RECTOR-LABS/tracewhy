@@ -46,10 +46,23 @@ function islandCsp(response: { headers: { get(name: string): string | null } }):
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const response = await next();
-  const csp = islandRegister(context.url.pathname)
-    ? islandCsp(response)
-    : STRICT_CSP;
-  response.headers.set('content-security-policy', csp);
-  return response;
+  try {
+    const response = await next();
+    const csp = islandRegister(context.url.pathname) ? islandCsp(response) : STRICT_CSP;
+    response.headers.set('content-security-policy', csp);
+    return response;
+  } catch (error) {
+    // A thrown render must not bypass register assignment (T41 review
+    // carry): the 500 carries the register header too. Island routes have
+    // no rendered page to hash on this path, so the fallback policy applies.
+    console.error('tracewhy render failed:', error);
+    const csp = islandRegister(context.url.pathname) ? ISLAND_FALLBACK_CSP : STRICT_CSP;
+    return new Response('Internal Server Error', {
+      status: 500,
+      headers: new Headers({
+        'content-type': 'text/plain; charset=utf-8',
+        'content-security-policy': csp,
+      }),
+    });
+  }
 });

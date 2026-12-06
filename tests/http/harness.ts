@@ -24,8 +24,24 @@ export function previewUrl(path: string): string {
   return `http://127.0.0.1:${PREVIEW_PORT}${suffix}`;
 }
 
-export async function fetchPage(path: string): Promise<Response> {
-  return fetch(previewUrl(path), { redirect: 'manual', cache: 'no-store' });
+export async function fetchPage(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(previewUrl(path), { redirect: 'manual', cache: 'no-store', ...init });
+}
+
+const HARNESS_DB_URL_ENV = 'TRACEWHY_HARNESS_DB_URL';
+
+/**
+ * The harness server's throwaway file database, exposed so test files can
+ * seed fixtures through a second libsql connection — the harness process and
+ * the test workers do not share module state, but the environment carries
+ * over to every worker spawned after globalSetup.
+ */
+export function harnessDbUrl(): string {
+  const url = process.env[HARNESS_DB_URL_ENV];
+  if (url === undefined || url === '') {
+    throw new Error('harnessDbUrl: the http harness has not started');
+  }
+  return url;
 }
 
 async function buildTestBundle(): Promise<void> {
@@ -71,13 +87,15 @@ async function waitForReady(server: ChildProcess): Promise<void> {
 
 async function startServer(): Promise<{ server: ChildProcess; dir: string }> {
   const dir = await mkdtemp(join(tmpdir(), 'tracewhy-http-'));
+  const dbFile = join(dir, 'harness.db');
+  process.env[HARNESS_DB_URL_ENV] = `file:${dbFile}`;
   const server = spawn('node', ['dist/server/entry.mjs'], {
     cwd: ROOT,
     env: {
       ...process.env,
       HOST: '127.0.0.1',
       PORT: String(PREVIEW_PORT),
-      TURSO_DATABASE_URL: `file:${join(dir, 'harness.db')}`,
+      TURSO_DATABASE_URL: `file:${dbFile}`,
     },
     stdio: 'ignore',
   });
