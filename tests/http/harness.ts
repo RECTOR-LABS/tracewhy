@@ -1,0 +1,110 @@
+/**
+ * Task 41 — HTTP test harness.
+ *
+ * Builds the Astro app with the standalone Node adapter
+ * (`ASTRO_TEST=1 pnpm build:test`), boots `dist/server/entry.mjs` on port
+ * 4321 with a throwaway `file:` Turso database, and waits for readiness.
+ * Wired as the vitest `globalSetup` of the `http` project so every
+ * `tests/http/*.test.ts` runs against one shared live server; `previewUrl`
+ * and `fetchPage` are the request helpers tests import.
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+
+export const PREVIEW_PORT = 4321;
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+export function previewUrl(path: string): string {
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+  return `http://127.0.0.1:${PREVIEW_PORT}${suffix}`;
+}
+
+export async function fetchPage(path: string): Promise<Response> {
+  return fetch(previewUrl(path), { redirect: 'manual', cache: 'no-store' });
+}
+
+async function buildTestBundle(): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<{ code: number; output: string }>();
+  const child = spawn('pnpm', ['build:test'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  child.on('error', (error) => resolve({ code: -1, output: `${output}\n${String(error)}` }));
+  child.on('exit', (code) => resolve({ code: code ?? -1, output }));
+  const outcome = await promise;
+  if (outcome.code !== 0) {
+    throw new Error(`build:test failed with exit code ${outcome.code}:\n${outcome.output.slice(-4000)}`);
+  }
+}
+
+async function waitForReady(server: ChildProcess): Promise<void> {
+  let exitCode: number | null = null;
+  server.once('exit', (code) => {
+    exitCode = code ?? -1;
+  });
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    if (exitCode !== null) {
+      throw new Error(`preview server exited early with code ${exitCode}`);
+    }
+    try {
+      await fetch(previewUrl('/'), { redirect: 'manual' });
+      return;
+    } catch {
+      // connection refused until the server binds — keep polling
+    }
+    if (Date.now() > deadline) {
+      throw new Error('preview server did not become ready within 30s');
+    }
+    await delay(250);
+  }
+}
+
+async function startServer(): Promise<{ server: ChildProcess; dir: string }> {
+  const dir = await mkdtemp(join(tmpdir(), 'tracewhy-http-'));
+  const server = spawn('node', ['dist/server/entry.mjs'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: String(PREVIEW_PORT),
+      TURSO_DATABASE_URL: `file:${join(dir, 'harness.db')}`,
+    },
+    stdio: 'ignore',
+  });
+  await waitForReady(server);
+  return { server, dir };
+}
+
+async function stopServer(started: { server: ChildProcess; dir: string }): Promise<void> {
+  const { server, dir } = started;
+  if (server.exitCode === null) {
+    server.kill('SIGTERM');
+    const { promise: exited, resolve } = Promise.withResolvers<void>();
+    const force = setTimeout(() => {
+      server.kill('SIGKILL');
+      resolve();
+    }, 3_000);
+    server.once('exit', () => {
+      clearTimeout(force);
+      resolve();
+    });
+    await exited;
+  }
+  await rm(dir, { recursive: true, force: true });
+}
+
+export default async function globalSetup(): Promise<() => Promise<void>> {
+  await buildTestBundle();
+  const started = await startServer();
+  return () => stopServer(started);
+}

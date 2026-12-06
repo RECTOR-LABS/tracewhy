@@ -69,7 +69,8 @@ async function poolBytesWithActiveIdDelta(delta: number): Promise<string> {
   return Buffer.from(reencoded).toString('base64');
 }
 
-const bytesOf = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+const bytesOf = (value: unknown): Uint8Array<ArrayBuffer> =>
+  new TextEncoder().encode(JSON.stringify(value));
 const ok = (result: unknown): Response =>
   new Response(bytesOf({ jsonrpc: '2.0', id: 1, result }), { status: 200 });
 
@@ -127,7 +128,7 @@ function happyRead(method: string, params: unknown[], poolData: string): Respons
 
 describe('decodeDlmmPool', () => {
   it('decodes the Task 12 pool fixture with the pinned SDK', () => {
-    const decoded = decodeDlmmPool(Buffer.from(POOL.data, 'base64'));
+    const decoded = decodeDlmmPool(new Uint8Array(Buffer.from(POOL.data, 'base64')));
     expect(decoded).toEqual({
       tokenXMint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
       tokenYMint: QUOTE_MINT,
@@ -141,7 +142,7 @@ describe('decodeDlmmPool', () => {
   });
 
   it('rejects bytes outside the pinned SDK layout', () => {
-    expect(() => decodeDlmmPool(Buffer.alloc(904, 0))).toThrow();
+    expect(() => decodeDlmmPool(new Uint8Array(Buffer.alloc(904, 0)))).toThrow();
     expect(() => decodeDlmmPool(new Uint8Array(900))).toThrow();
   });
 });
@@ -522,7 +523,7 @@ describe('verifyChainState', () => {
     // ChainEvidence.decoded_fields only admits string|number|boolean|null — a
     // leaked PublicKey object would fail the schema, so the decode surface
     // must be plain strings.
-    const decoded = decodeDlmmPool(Buffer.from(POOL.data, 'base64'));
+    const decoded = decodeDlmmPool(new Uint8Array(Buffer.from(POOL.data, 'base64')));
     expect(typeof decoded.tokenXMint).toBe('string');
     expect(typeof decoded.tokenYMint).toBe('string');
     expect(typeof decoded.reserveX).toBe('string');

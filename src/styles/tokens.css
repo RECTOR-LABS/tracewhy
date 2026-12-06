@@ -1,0 +1,254 @@
+/* TraceWhy token layer — the single styling source of truth (SPEC-FE §9.3).
+ *
+ * Dark-default evidence document: dark values are the `:root` theme and the
+ * light values ship as one `prefers-color-scheme` media block, so no client
+ * JS ever themes a permalink. The brand is the black/white inversion pair —
+ * no invented brand hue; violet (`--color-replay`) is reserved exclusively
+ * for REPLAY framing. Geist Mono carries the hash, timestamp and enum-token
+ * accents.
+ */
+
+@import 'tailwindcss';
+
+:root {
+  /* Surface tiers */
+  --bg-default: oklch(0.145 0 0);
+  --bg-subtle: oklch(0.185 0 0);
+  --bg-muted: oklch(0.225 0 0);
+  --bg-emphasis: oklch(0.265 0 0);
+  --bg-inverted: oklch(0.985 0 0);
+
+  /* Border tiers */
+  --border-muted: oklch(0.22 0 0);
+  --border-subtle: oklch(0.27 0 0);
+  --border-default: oklch(0.34 0 0);
+  --border-emphasis: oklch(0.48 0 0);
+
+  /* Content tiers */
+  --content-emphasis: oklch(0.985 0 0);
+  --content-default: oklch(0.92 0 0);
+  --content-subtle: oklch(0.72 0 0);
+  --content-muted: oklch(0.58 0 0);
+  --content-inverted: oklch(0.145 0 0);
+
+  /* Status hues — five bg/content pairs each. Backgrounds are 800–950-weight
+   * tints (soft → strong); contents are 300-weight tints of the same hue. */
+  --info-soft-bg: oklch(0.21 0.025 245);
+  --info-muted-bg: oklch(0.235 0.035 245);
+  --info-default-bg: oklch(0.265 0.05 245);
+  --info-emphasis-bg: oklch(0.3 0.065 245);
+  --info-strong-bg: oklch(0.335 0.08 245);
+  --info-soft-content: oklch(0.75 0.09 245);
+  --info-muted-content: oklch(0.75 0.09 245);
+  --info-default-content: oklch(0.75 0.09 245);
+  --info-emphasis-content: oklch(0.75 0.09 245);
+  --info-strong-content: oklch(0.75 0.09 245);
+
+  --success-soft-bg: oklch(0.21 0.03 155);
+  --success-muted-bg: oklch(0.235 0.04 155);
+  --success-default-bg: oklch(0.265 0.055 155);
+  --success-emphasis-bg: oklch(0.3 0.07 155);
+  --success-strong-bg: oklch(0.335 0.085 155);
+  --success-soft-content: oklch(0.77 0.12 155);
+  --success-muted-content: oklch(0.77 0.12 155);
+  --success-default-content: oklch(0.77 0.12 155);
+  --success-emphasis-content: oklch(0.77 0.12 155);
+  --success-strong-content: oklch(0.77 0.12 155);
+
+  --warning-soft-bg: oklch(0.22 0.035 75);
+  --warning-muted-bg: oklch(0.245 0.045 75);
+  --warning-default-bg: oklch(0.275 0.06 75);
+  --warning-emphasis-bg: oklch(0.31 0.075 75);
+  --warning-strong-bg: oklch(0.35 0.09 75);
+  --warning-soft-content: oklch(0.8 0.135 75);
+  --warning-muted-content: oklch(0.8 0.135 75);
+  --warning-default-content: oklch(0.8 0.135 75);
+  --warning-emphasis-content: oklch(0.8 0.135 75);
+  --warning-strong-content: oklch(0.8 0.135 75);
+
+  --error-soft-bg: oklch(0.21 0.03 25);
+  --error-muted-bg: oklch(0.235 0.04 25);
+  --error-default-bg: oklch(0.265 0.05 25);
+  --error-emphasis-bg: oklch(0.3 0.065 25);
+  --error-strong-bg: oklch(0.335 0.08 25);
+  --error-soft-content: oklch(0.72 0.13 25);
+  --error-muted-content: oklch(0.72 0.13 25);
+  --error-default-content: oklch(0.72 0.13 25);
+  --error-emphasis-content: oklch(0.72 0.13 25);
+  --error-strong-content: oklch(0.72 0.13 25);
+
+  /* Replay accent — violet, REPLAY framing only (SPEC-UIUX §7). */
+  --replay: oklch(0.6 0.19 300);
+
+  /* Chart/series palette — publisher SVG sparklines consume the same vars. */
+  --chart-1: oklch(0.72 0.11 245);
+  --chart-2: oklch(0.74 0.12 155);
+  --chart-3: oklch(0.77 0.13 75);
+  --chart-4: oklch(0.66 0.14 25);
+  --chart-5: oklch(0.72 0.1 200);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-default: oklch(0.985 0 0);
+    --bg-subtle: oklch(0.955 0 0);
+    --bg-muted: oklch(0.93 0 0);
+    --bg-emphasis: oklch(0.895 0 0);
+    --bg-inverted: oklch(0.205 0 0);
+
+    --border-muted: oklch(0.9 0 0);
+    --border-subtle: oklch(0.85 0 0);
+    --border-default: oklch(0.77 0 0);
+    --border-emphasis: oklch(0.55 0 0);
+
+    --content-emphasis: oklch(0.205 0 0);
+    --content-default: oklch(0.3 0 0);
+    --content-subtle: oklch(0.38 0 0);
+    --content-muted: oklch(0.45 0 0);
+    --content-inverted: oklch(0.985 0 0);
+
+    --info-soft-bg: oklch(0.965 0.02 245);
+    --info-muted-bg: oklch(0.95 0.028 245);
+    --info-default-bg: oklch(0.94 0.036 245);
+    --info-emphasis-bg: oklch(0.93 0.044 245);
+    --info-strong-bg: oklch(0.92 0.05 245);
+    --info-soft-content: oklch(0.43 0.11 245);
+    --info-muted-content: oklch(0.43 0.11 245);
+    --info-default-content: oklch(0.43 0.11 245);
+    --info-emphasis-content: oklch(0.43 0.11 245);
+    --info-strong-content: oklch(0.43 0.11 245);
+
+    --success-soft-bg: oklch(0.965 0.02 155);
+    --success-muted-bg: oklch(0.95 0.028 155);
+    --success-default-bg: oklch(0.94 0.036 155);
+    --success-emphasis-bg: oklch(0.93 0.044 155);
+    --success-strong-bg: oklch(0.92 0.05 155);
+    --success-soft-content: oklch(0.42 0.12 155);
+    --success-muted-content: oklch(0.42 0.12 155);
+    --success-default-content: oklch(0.42 0.12 155);
+    --success-emphasis-content: oklch(0.42 0.12 155);
+    --success-strong-content: oklch(0.42 0.12 155);
+
+    --warning-soft-bg: oklch(0.965 0.025 75);
+    --warning-muted-bg: oklch(0.95 0.035 75);
+    --warning-default-bg: oklch(0.94 0.042 75);
+    --warning-emphasis-bg: oklch(0.93 0.05 75);
+    --warning-strong-bg: oklch(0.92 0.055 75);
+    --warning-soft-content: oklch(0.4 0.12 75);
+    --warning-muted-content: oklch(0.4 0.12 75);
+    --warning-default-content: oklch(0.4 0.12 75);
+    --warning-emphasis-content: oklch(0.4 0.12 75);
+    --warning-strong-content: oklch(0.4 0.12 75);
+
+    --error-soft-bg: oklch(0.965 0.02 25);
+    --error-muted-bg: oklch(0.95 0.028 25);
+    --error-default-bg: oklch(0.94 0.036 25);
+    --error-emphasis-bg: oklch(0.93 0.044 25);
+    --error-strong-bg: oklch(0.92 0.05 25);
+    --error-soft-content: oklch(0.43 0.14 25);
+    --error-muted-content: oklch(0.43 0.14 25);
+    --error-default-content: oklch(0.43 0.14 25);
+    --error-emphasis-content: oklch(0.43 0.14 25);
+    --error-strong-content: oklch(0.43 0.14 25);
+
+    --replay: oklch(0.44 0.19 300);
+
+    --chart-1: oklch(0.5 0.12 245);
+    --chart-2: oklch(0.5 0.13 155);
+    --chart-3: oklch(0.55 0.12 75);
+    --chart-4: oklch(0.5 0.15 25);
+    --chart-5: oklch(0.52 0.1 200);
+  }
+}
+
+@theme inline {
+  --color-bg-default: var(--bg-default);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-bg-muted: var(--bg-muted);
+  --color-bg-emphasis: var(--bg-emphasis);
+  --color-bg-inverted: var(--bg-inverted);
+
+  --color-border-muted: var(--border-muted);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-default: var(--border-default);
+  --color-border-emphasis: var(--border-emphasis);
+
+  --color-content-emphasis: var(--content-emphasis);
+  --color-content-default: var(--content-default);
+  --color-content-subtle: var(--content-subtle);
+  --color-content-muted: var(--content-muted);
+  --color-content-inverted: var(--content-inverted);
+
+  --color-info-soft-bg: var(--info-soft-bg);
+  --color-info-muted-bg: var(--info-muted-bg);
+  --color-info-default-bg: var(--info-default-bg);
+  --color-info-emphasis-bg: var(--info-emphasis-bg);
+  --color-info-strong-bg: var(--info-strong-bg);
+  --color-info-soft-content: var(--info-soft-content);
+  --color-info-muted-content: var(--info-muted-content);
+  --color-info-default-content: var(--info-default-content);
+  --color-info-emphasis-content: var(--info-emphasis-content);
+  --color-info-strong-content: var(--info-strong-content);
+
+  --color-success-soft-bg: var(--success-soft-bg);
+  --color-success-muted-bg: var(--success-muted-bg);
+  --color-success-default-bg: var(--success-default-bg);
+  --color-success-emphasis-bg: var(--success-emphasis-bg);
+  --color-success-strong-bg: var(--success-strong-bg);
+  --color-success-soft-content: var(--success-soft-content);
+  --color-success-muted-content: var(--success-muted-content);
+  --color-success-default-content: var(--success-default-content);
+  --color-success-emphasis-content: var(--success-emphasis-content);
+  --color-success-strong-content: var(--success-strong-content);
+
+  --color-warning-soft-bg: var(--warning-soft-bg);
+  --color-warning-muted-bg: var(--warning-muted-bg);
+  --color-warning-default-bg: var(--warning-default-bg);
+  --color-warning-emphasis-bg: var(--warning-emphasis-bg);
+  --color-warning-strong-bg: var(--warning-strong-bg);
+  --color-warning-soft-content: var(--warning-soft-content);
+  --color-warning-muted-content: var(--warning-muted-content);
+  --color-warning-default-content: var(--warning-default-content);
+  --color-warning-emphasis-content: var(--warning-emphasis-content);
+  --color-warning-strong-content: var(--warning-strong-content);
+
+  --color-error-soft-bg: var(--error-soft-bg);
+  --color-error-muted-bg: var(--error-muted-bg);
+  --color-error-default-bg: var(--error-default-bg);
+  --color-error-emphasis-bg: var(--error-emphasis-bg);
+  --color-error-strong-bg: var(--error-strong-bg);
+  --color-error-soft-content: var(--error-soft-content);
+  --color-error-muted-content: var(--error-muted-content);
+  --color-error-default-content: var(--error-default-content);
+  --color-error-emphasis-content: var(--error-emphasis-content);
+  --color-error-strong-content: var(--error-strong-content);
+
+  --color-replay: var(--replay);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* Controls (`rounded-lg` at `h-10`) and cards/panels. */
+  --radius-lg: 10px;
+  --radius-2xl: 16px;
+
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1rem;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-default);
+    color: var(--content-default);
+    font-family: var(--font-sans);
+  }
+}

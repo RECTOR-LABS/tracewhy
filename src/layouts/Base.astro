@@ -1,0 +1,38 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/geist-mono';
+import '@fontsource/geist-mono/500.css';
+import '@fontsource/space-grotesk';
+import '@fontsource/space-grotesk/700.css';
+import '../styles/tokens.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'TraceWhy publishes evidence-linked context for market moves.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body {
+    overflow-x: clip;
+  }
+</style>
