@@ -695,14 +695,16 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
   };
 
   const stageTriggered = async (): Promise<void> => {
+    // §6 precedence: DEPENDENCY_UNAVAILABLE outranks INTERNAL_ERROR, so the
+    // dependency check is decided first when both conditions hold.
+    if (deps.cg === null) {
+      fail('DEPENDENCY_UNAVAILABLE', 'CoinGecko client unavailable (COINGECKO_PRO_API_KEY missing)');
+    }
     if (row.targetConfigHash !== config.config_hash) {
       fail(
         'INTERNAL_ERROR',
         `run targets config ${row.targetConfigHash} but the pipeline carries ${config.config_hash}`,
       );
-    }
-    if (deps.cg === null) {
-      fail('DEPENDENCY_UNAVAILABLE', 'CoinGecko client unavailable (COINGECKO_PRO_API_KEY missing)');
     }
     await persistStage('TRIGGERED', {
       scheduleTick: row.scheduleTick,
@@ -804,6 +806,19 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
     state.pendingFreshness.push(marketFreshness, poolFreshness, ...candles.assessments);
     state.candleRows = candles.rows;
     state.ohlcvCallId = ohlcv.callId;
+
+    // §6 precedence: STALE_DATA is decidable here and outranks
+    // COVERAGE_INSUFFICIENT and THIN_LIQUIDITY — decide it before both.
+    const staleGroups: ReadonlyArray<FreshnessAssessment['field_group']> = ['market_24h', 'pool_trade', 'candles'];
+    const stale = state.freshness.find(
+      (assessment) => staleGroups.includes(assessment.field_group) && !assessment.passed,
+    );
+    if (stale !== undefined) {
+      fail(
+        'STALE_DATA',
+        `stale ${stale.field_group}: provider_ts=${stale.provider_timestamp ?? 'null'} lag=${stale.measured_lag_seconds ?? 'null'}s limit=${stale.applicable_limit_seconds}s`,
+      );
+    }
 
     // §11 liquidity floors — THIN_LIQUIDITY is decidable at ACQUIRED_BASE.
     const reserve = new DECIMAL(poolBody.reserve_in_usd);

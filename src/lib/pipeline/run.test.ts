@@ -1053,6 +1053,28 @@ describe('runPipeline terminal failures', () => {
     const timestamps = JSON.parse(String(row.stage_timestamps)) as Record<string, string>;
     expect(Object.keys(timestamps)).toContain('RESOLVED');
   });
+
+  it('coexisting stale market and thin pool → STALE_DATA outranks THIN_LIQUIDITY (§6)', async () => {
+    const runId = 'run-stale-and-thin';
+    const db = await openTestDb('fail-stale-thin.sqlite');
+    await insertRun(db, runId);
+    const thin = JSON.parse(JSON.stringify(POOL_DETAIL_OK)) as typeof POOL_DETAIL_OK;
+    thin.data.attributes.reserve_in_usd = '90000.00';
+    const fixtureDir = await writeFixtureDir('fail-stale-thin', {
+      cg: {
+        responses: cgScript({
+          markets: [{ ...MARKETS_OK[0]!, last_updated: '2026-12-06T11:41:00Z' }],
+          poolDetail: thin,
+        }),
+      },
+      rpc: { responses: rpcScript() },
+    });
+    const outcome = await runPipeline(await makeDeps(db, fixtureDir), runId);
+    expect(outcome.terminalFailure).toBe('STALE_DATA');
+    const graph = await graphArtifact(db, runId);
+    const reasons = (graph.sufficiency as Record<string, unknown>).deterministic_reasons as string[];
+    expect(reasons.some((reason) => reason === 'hard failure STALE_DATA')).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
