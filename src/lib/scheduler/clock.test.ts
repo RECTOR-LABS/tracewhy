@@ -119,6 +119,15 @@ describe('tick keys', () => {
     );
   });
 
+  it('scopes demo keys away from the production idempotency namespace', () => {
+    expect(tickKey('2026-12-05T00:15:00.000Z', 'demo')).toBe(
+      'tracewhy:v1:jup:demo:2026-12-05T00:15:00.000Z',
+    );
+    expect(tickKey('2026-12-05T00:15:00.000Z', 'production')).toBe(
+      'tracewhy:v1:jup:2026-12-05T00:15:00.000Z',
+    );
+  });
+
   it('uses the tick key itself as the idempotency key', () => {
     const key = tickKey('2026-12-05T00:15:00.000Z');
     expect(idempotencyKey(key)).toBe(key);

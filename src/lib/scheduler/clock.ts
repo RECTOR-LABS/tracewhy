@@ -101,9 +101,16 @@ export async function dbNow(db: DbClient): Promise<Date> {
 
 const TICK_KEY_PREFIX = 'tracewhy:v1:jup';
 
-/** The tick identity of record: `tracewhy:v1:jup:{scheduled_at}` (§5). */
-export function tickKey(scheduledAt: string): string {
-  return `${TICK_KEY_PREFIX}:${scheduledAt}`;
+/**
+ * The tick identity of record: `tracewhy:v1:jup:{scheduled_at}` (§5). The
+ * demo profile scopes its keys (`…:demo:{scheduled_at}`) so demo
+ * invocations share neither the production idempotency namespace nor its
+ * pre-cron race window.
+ */
+export function tickKey(scheduledAt: string, profile: 'production' | 'demo' = 'production'): string {
+  return profile === 'demo'
+    ? `${TICK_KEY_PREFIX}:demo:${scheduledAt}`
+    : `${TICK_KEY_PREFIX}:${scheduledAt}`;
 }
 
 /** The idempotency key is the tick key itself (§5 idempotency). */

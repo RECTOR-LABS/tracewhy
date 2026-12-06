@@ -121,7 +121,9 @@ export async function invokeScheduledTick(env: NodeJS.ProcessEnv, opts: InvokeOp
 
     const scheduledAt =
       opts.profile === 'demo' ? minuteFloorUtc(now) : anchorAtOrBefore(now);
-    const key = tickKey(scheduledAt.toISOString());
+    // Demo-scoped namespace (T43 fix 1): demo keys can never collide with —
+    // duplicate against, or race away — a production tick's key.
+    const key = tickKey(scheduledAt.toISOString(), opts.profile);
     const created = await createRun(deps.db, {
       tickKey: key,
       scheduledAt: scheduledAt.toISOString(),
