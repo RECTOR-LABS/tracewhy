@@ -28,7 +28,7 @@ import { loadTargetConfig } from '../../config/target';
 import { migrate, openDb, type DbClient } from '../db/client';
 import { buildPipelineDeps, type PipelineDeps } from '../pipeline/deps';
 import { writeTickFixtures } from '../../../tests/fixtures/tick-fixtures';
-import { PRODUCTION_TICK_INTERVAL_MS, tickKey, FakeClock } from './clock';
+import { PRODUCTION_TICK_INTERVAL_MS, computeNextTick, tickKey, FakeClock } from './clock';
 import { invokeScheduledTick } from './invocation';
 
 let workDir: string;
@@ -135,5 +135,55 @@ describe('invokeScheduledTick (Task 43)', () => {
     expect((after.rows[0] as Record<string, unknown>)['last_completed_tick']).toBe(
       new Date(anchorMs).toISOString(),
     );
+    // T23-carry guards: the demo run must not advance the production due
+    // pointer (it stays the anchor's next production boundary).
+    const guarded = await db.execute(
+      'SELECT config_hash, next_due_tick FROM scheduler_state WHERE state_id = 1',
+    );
+    const guardedRow = guarded.rows[0] as Record<string, unknown>;
+    expect(guardedRow['next_due_tick']).toBe(
+      computeNextTick(new Date(anchorMs), 'production').toISOString(),
+    );
+  });
+
+  it('pins the production config hash and due pointer when a demo run is the first createRun', async () => {
+    const demoDb = await openDb({ url: `file:${join(workDir, 'demo-first.db')}` });
+    try {
+      await migrate(demoDb);
+      const readNowMs = async (): Promise<number> => {
+        const row = await demoDb.execute('SELECT unixepoch() AS now');
+        return Number(row.rows[0]?.now) * 1000;
+      };
+      const beforeMs = await readNowMs();
+      const floorMs = Math.floor(beforeMs / 60_000) * 60_000;
+      const demoDir = join(workDir, `fixtures-demo-first-${floorMs}`);
+      await writeTickFixtures(demoDir, floorMs);
+      const demoDeps = await buildPipelineDeps({}, {
+        fixtureDir: demoDir,
+        db: demoDb,
+        clock: new FakeClock(new Date(floorMs).toISOString()),
+        profile: 'demo',
+      });
+      const result = await invokeScheduledTick({}, { profile: 'demo', deps: demoDeps });
+      const afterMs = await readNowMs();
+      expect(result.disposition).toBe('NEW_TICK_PUBLISH');
+
+      const state = await demoDb.execute(
+        'SELECT config_hash, next_due_tick, active_run_id FROM scheduler_state WHERE state_id = 1',
+      );
+      const row = state.rows[0] as Record<string, unknown>;
+      // Fresh insert made by a demo run still carries the production config
+      // hash, and the due pointer advances with production semantics only.
+      expect(row['config_hash']).toBe(loadTargetConfig('production').config_hash);
+      const candidates = [beforeMs, afterMs].map(
+        (nowMs) => computeNextTick(new Date(nowMs), 'production').toISOString(),
+      );
+      expect(candidates).toContain(row['next_due_tick']);
+      // The shared active-run pointer keeps the demo run visible to
+      // resumeOrRecover's terminal-repair path.
+      expect(row['active_run_id']).toBe(result.runId);
+    } finally {
+      await demoDb.close();
+    }
   });
 });

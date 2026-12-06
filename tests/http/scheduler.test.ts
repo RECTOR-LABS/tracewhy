@@ -169,6 +169,8 @@ describe('GET /api/scheduler/tick', () => {
       args: [key],
     });
     const run = row.rows[0] as Record<string, unknown> | undefined;
+    // Response contract: the reported lifecycle is the run row's lifecycle.
+    expect(body.lifecycle).toBe(run?.['lifecycle']);
     expect(run?.['target_config_hash']).toBe(loadTargetConfig('production').config_hash);
     expect(run?.['profile']).toBe('production');
     expect(run?.['completed_at']).not.toBeNull();
