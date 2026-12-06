@@ -22,6 +22,9 @@ export default defineConfig({
           environment: 'node',
           include: ['tests/http/*.test.ts'],
           globalSetup: ['tests/http/harness.ts'],
+          // One live server + one shared file database: test files must not
+          // interleave writes (SQLITE_BUSY, runs-index pollution).
+          fileParallelism: false,
         },
       },
     ],

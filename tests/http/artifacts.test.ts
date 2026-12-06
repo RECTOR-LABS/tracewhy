@@ -277,9 +277,15 @@ describe('artifact serving (Task 42)', () => {
 
     const bodyText = await response.text();
     const body = JSON.parse(bodyText) as { runs: Array<Record<string, unknown>> };
-    expect(body.runs.map((entry) => entry.run_id)).toEqual([RUN_E, RUN_A, RUN_B, RUN_C, RUN_D]);
+    // The harness database is shared: later HTTP test files may have added
+    // their own runs. Scope the newest-first and projection assertions to
+    // this file's seeded fixtures.
+    const seeded = body.runs.filter((entry) =>
+      [RUN_E, RUN_A, RUN_B, RUN_C, RUN_D].includes(String(entry.run_id)),
+    );
+    expect(seeded.map((entry) => entry.run_id)).toEqual([RUN_E, RUN_A, RUN_B, RUN_C, RUN_D]);
 
-    const [e, a, b, c, d] = body.runs;
+    const [e, a, b, c, d] = seeded;
     expect(e).toMatchObject({
       lifecycle: 'RUNNING',
       mode: 'LIVE',
@@ -428,16 +434,23 @@ describe('artifact serving (Task 42)', () => {
 
   it('loadRunsIndex computes the newest-first entries with projected delivery status', async () => {
     const entries = await loadRunsIndex(db);
-    expect(entries.map((entry) => entry.run_id)).toEqual([RUN_E, RUN_A, RUN_B, RUN_C, RUN_D]);
-    expect(entries.map((entry) => entry.delivery_status)).toEqual([
+    // Shared harness database: assert against this file's seeded fixtures
+    // only (later HTTP test files may have added their own runs).
+    const seeded = entries.filter((entry) =>
+      [RUN_E, RUN_A, RUN_B, RUN_C, RUN_D].includes(entry.run_id),
+    );
+    expect(seeded.map((entry) => entry.run_id)).toEqual([RUN_E, RUN_A, RUN_B, RUN_C, RUN_D]);
+    expect(seeded.map((entry) => entry.delivery_status)).toEqual([
       'NOT_SENT',
       'SENT',
       'NOT_SENT',
       'PENDING',
       'NOT_SENT',
     ]);
-    expect(entries[0]?.config_hash).toBe(CONFIG.config_hash);
-    expect(entries[3]?.terminal_failure).toBe('DEPENDENCY_UNAVAILABLE');
-    expect(entries[1]?.terminal_failure).toBeUndefined();
+    expect(entries.find((entry) => entry.run_id === RUN_E)?.config_hash).toBe(CONFIG.config_hash);
+    expect(entries.find((entry) => entry.run_id === RUN_C)?.terminal_failure).toBe(
+      'DEPENDENCY_UNAVAILABLE',
+    );
+    expect(entries.find((entry) => entry.run_id === RUN_A)?.terminal_failure).toBeUndefined();
   });
 });

@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/scheduler/tick",
+      "schedule": "0,15,30,45 * * * *"
+    },
+    {
+      "path": "/api/delivery/sweep",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/telemetry/lag-refresh",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}

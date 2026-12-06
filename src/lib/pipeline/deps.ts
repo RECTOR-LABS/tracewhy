@@ -38,7 +38,7 @@ import {
 import { createVerifier, type Verifier } from '../solana/verifier';
 import { openDb, type DbClient } from '../db/client';
 import { SystemClock, type Clock } from '../scheduler/clock';
-import { loadTargetConfig, type TargetConfig } from '../../config/target';
+import { loadTargetConfig, type TargetConfig, type TargetProfile } from '../../config/target';
 
 export type { FetchLike, SleepLike };
 
@@ -61,6 +61,13 @@ export interface BuildPipelineDepsOptions {
   clock?: Clock;
   db?: DbClient;
   fixtureDir?: string;
+  /**
+   * Target profile the deps carry — the pipeline rejects a run whose row
+   * targets a different config hash (Task 43: the demo manual route builds
+   * demo-profile deps so demo runs drive the demo config; production ticks
+   * keep the default).
+   */
+  profile?: TargetProfile;
 }
 
 interface CgFixtureEntry {
@@ -229,7 +236,7 @@ export async function buildPipelineDeps(
 ): Promise<PipelineDeps> {
   const clock = opts.clock ?? new SystemClock();
   const db = opts.db ?? (await openDb());
-  const config = loadTargetConfig('production');
+  const config = loadTargetConfig(opts.profile ?? 'production');
   const fixtureDir = opts.fixtureDir ?? env['TICK_FIXTURE_DIR'];
 
   if (fixtureDir !== undefined) {

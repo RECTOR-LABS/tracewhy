@@ -44,6 +44,32 @@ export function harnessDbUrl(): string {
   return url;
 }
 
+export interface SchedulerTestEnv {
+  /** Bearer secret the tick/lag-refresh routes require (harness test value). */
+  cronSecret: string;
+  /** Bearer secret the manual-tick route requires (harness test value). */
+  tickTriggerSecret: string;
+  /** Directory the tick routes read recorded fixtures from (TICK_FIXTURE_DIR seam). */
+  fixtureDir: string;
+}
+
+/**
+ * The harness server's scheduler seam, set before the server spawned so the
+ * routes see fixed test secrets and the fixture directory. Tests rewrite the
+ * fixture files per request; the routes themselves stay untouched. Carried
+ * through `process.env` (module state does not cross vitest worker
+ * processes) — the same channel the server env snapshot reads.
+ */
+export function schedulerTestEnv(): SchedulerTestEnv {
+  const cronSecret = process.env['CRON_SECRET'];
+  const tickTriggerSecret = process.env['TICK_TRIGGER_SECRET'];
+  const fixtureDir = process.env['TICK_FIXTURE_DIR'];
+  if (!cronSecret || !tickTriggerSecret || !fixtureDir) {
+    throw new Error('schedulerTestEnv: the http harness has not started');
+  }
+  return { cronSecret, tickTriggerSecret, fixtureDir };
+}
+
 async function buildTestBundle(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<{ code: number; output: string }>();
   const child = spawn('pnpm', ['build:test'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -123,6 +149,21 @@ async function stopServer(started: { server: ChildProcess; dir: string }): Promi
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   await buildTestBundle();
+  // Task 43 scheduler seam: fixed test secrets plus a TICK_FIXTURE_DIR the
+  // routes build fixture-backed deps from (no network). Test files rewrite
+  // the recorded fixtures per request; production never sets these vars.
+  const fixtureDir = await mkdtemp(join(tmpdir(), 'tracewhy-tick-fixtures-'));
+  const scheduler: SchedulerTestEnv = {
+    cronSecret: 'test-cron-secret',
+    tickTriggerSecret: 'test-tick-trigger-secret',
+    fixtureDir,
+  };
+  process.env['CRON_SECRET'] = scheduler.cronSecret;
+  process.env['TICK_TRIGGER_SECRET'] = scheduler.tickTriggerSecret;
+  process.env['TICK_FIXTURE_DIR'] = scheduler.fixtureDir;
   const started = await startServer();
-  return () => stopServer(started);
+  return () => {
+    void rm(fixtureDir, { recursive: true, force: true });
+    return stopServer(started);
+  };
 }
