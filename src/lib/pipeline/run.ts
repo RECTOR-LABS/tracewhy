@@ -57,12 +57,10 @@ import type { NarrationOutcome } from '../narration/llm';
 import { NARRATOR_MODEL } from '../narration/config';
 import { validateSelection, type ModelSelection } from '../narration/validate';
 import { planFallbackSentencePlan, renderNote } from '../notes/library';
-import policy from '../notes/policy.json';
 import { heartbeat } from '../scheduler/lease';
 import { verifyChainState } from '../solana/verifier';
 import { canonicalHash, canonicalJson, rawHash } from '../canonical';
 import {
-  ManifestSchema,
   RunStage,
   SufficiencyVerdict,
   TerminalFailure,
@@ -79,6 +77,7 @@ import {
 } from '../entities';
 import type { DbClient } from '../db/client';
 import type { PipelineDeps } from './deps';
+import { DuplicatePublicationError, publishRun, type PublishCandle } from './publish';
 import { resolveIdentity } from './resolve';
 
 const STAGES = [
@@ -230,8 +229,6 @@ const CoinDetailBodySchema = z.object({
 
 const RESERVE_FLOOR_USD = '100000';
 const VOLUME_FLOOR_USD = '50000';
-const SOLANA_RPC_ATTRIBUTION =
-  'Independent Solana RPC evidence read at finalized commitment (context_slot recorded)';
 const TRADE_WINDOW_PAD_MS = 300_000;
 
 // ---------------------------------------------------------------------------
@@ -350,6 +347,8 @@ interface RunState {
   freshness: FreshnessAssessment[];
   pendingFreshness: FreshnessAssessment[];
   candleRows: CandleRow[];
+  /** The candle request's acquisition instant; the publisher completes candle freshness rows with it. */
+  candleAcquiredAt: string | null;
   ohlcvCallId: string | null;
   move: MoveClassification;
   coverage: TradeCoverage | null;
@@ -438,6 +437,7 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
     freshness: [],
     pendingFreshness: [],
     candleRows: [],
+    candleAcquiredAt: null,
     ohlcvCallId: null,
     move: { status: 'COVERAGE_INSUFFICIENT', interval: null, eligibleCloses: 0, returnIntervals: 0 },
     coverage: null,
@@ -604,6 +604,7 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
     const bufferMs = config.finality_buffer_seconds * 1000;
     const expectedNewestCloseMs = Math.floor((tickMs - bufferMs) / stepMs) * stepMs;
     const acquiredAt = acquired.completedAt.toISOString();
+    state.candleAcquiredAt = acquiredAt;
 
     const rows: CandleRow[] = list.map(([ts, , , , close, volume]) => {
       const openTimeMs = wireTsToMs(ts);
@@ -1110,16 +1111,6 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
     const graph = state.graph!;
     const note = state.note!;
     const plan = state.narrationPlan!;
-    const at = clock.now().toISOString();
-    const graphBytes = new TextEncoder().encode(canonicalJson(graph));
-    const noteBytes = new TextEncoder().encode(canonicalJson(note));
-    const reportBytes = new TextEncoder().encode(canonicalJson(plan.validation));
-    // The §15 graph hash is the canonical hash over the placeholder-pinned
-    // form (graphHashOf); the served bytes carry the real sufficiency.graph_hash
-    // and are content-addressed separately by rawHash.
-    const graphHash = state.graphHash!;
-    const noteHash = rawHash(noteBytes);
-
     // Identity for the manifest: the resolution record — or the honest
     // unavailable record when the run failed before resolution completed.
     const identity = state.identity ?? {
@@ -1138,118 +1129,69 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<Ru
       ],
       sourceCallIds: [],
     };
-
-    const acquisitionsMeta = state.acquisitions
-      .filter((acquisition) => acquisition.raw_sha256 !== undefined)
-      .map((acquisition) => ({
-        call_id: acquisition.call_id,
-        endpoint: acquisition.endpoint_template,
-        data_as_of: acquisition.data_as_of,
-        status: acquisition.http_status ?? 0,
-        raw_sha256: acquisition.raw_sha256!,
-      }));
-
-    const manifestCore = {
-      run_id: runId,
-      lifecycle: state.failure === null ? ('SUCCEEDED' as const) : ('FAILED' as const),
-      sufficiency_verdict: state.failure === null ? graph.sufficiency.verdict : ('NOT_EVALUATED' as const),
-      mode: row.mode === 'REPLAY' ? ('REPLAY' as const) : ('LIVE' as const),
-      profile: row.profile === 'demo' ? ('demo' as const) : ('production' as const),
-      scheduled_at: row.scheduledAt,
-      graph_hash: graphHash,
-      note_hash: noteHash,
-      published_at: at,
-      attributions: {
-        coingecko_market: policy.ATTRIBUTION_CG,
-        geckoterminal: policy.ATTRIBUTION_GT,
-        solana_rpc: SOLANA_RPC_ATTRIBUTION,
-      },
-      model_version: note.model_version,
-      prompt_version: note.prompt_version,
-      config_hash: config.config_hash,
-      p95_evidence: { pool_trade_p95_seconds: config.freshness_limits.pool_trade.p95_seconds },
-      identity_resolution: identity,
-      acquisitions: acquisitionsMeta,
-      freshness: state.freshness,
-    };
-
-    // Non-circular hash composition (§15 hash layers; module header).
-    const runHash = canonicalHash({
-      run: {
-        run_id: runId,
-        schedule_tick: row.scheduleTick,
-        scheduled_at: row.scheduledAt,
-        mode: row.mode,
-        profile: row.profile,
-      },
-      graph_hash: graphHash,
-      validation_report: plan.validation,
-      manifest: manifestCore,
-    });
-    const manifestCoreWithRunHash = { ...manifestCore, run_hash: runHash };
-    const storedKeys = {
-      manifest: canonicalHash(manifestCoreWithRunHash),
-      graph: rawHash(graphBytes),
-      note: rawHash(noteBytes),
-    };
-    const manifest = ManifestSchema.parse({ ...manifestCoreWithRunHash, stored_keys: storedKeys });
-    const publicationHash = canonicalHash(manifest);
-
+    // The chain link of record (§15): the latest publication this run appends to.
     const prior = await db.execute({
       sql: 'SELECT publication_hash FROM publications ORDER BY published_at DESC, publication_hash DESC LIMIT 1',
       args: [],
     });
-    const prevPublicationHash = prior.rows[0] === undefined ? null : String(prior.rows[0].publication_hash);
+    const previousPublicationHash = prior.rows[0] === undefined ? null : String(prior.rows[0].publication_hash);
+    const candleCloses: PublishCandle[] = [];
+    for (const row of state.candleRows) {
+      if (row.close !== null) candleCloses.push({ closeTimeMs: row.closeTimeMs, close: row.close });
+    }
 
-    // One transaction (§4 Publish): content-addressed canonical bytes plus
-    // the publication row plus the stage advance. `INSERT OR IGNORE` under
-    // the unique published_run_id/publication_hash makes a re-entry's
-    // re-publication idempotent — never a duplicate publication for the tick.
+    // One transaction (§4 Publish): content-addressed canonical bytes, the
+    // serving projection (plus the publisher-generated sparkline on move
+    // runs) and the publication row. A re-entry whose publication already
+    // persisted is rejected as a duplicate and continues idempotently with
+    // the publication of record — never a second publication for the tick.
+    let publication: { publicationHash: string; runHash: string; noteHash: string; graphHash: string };
+    try {
+      const result = await publishRun(db, {
+        runId,
+        graph,
+        note,
+        validationReport: plan.validation,
+        previousPublicationHash,
+        clock,
+        identity,
+        freshness: state.freshness,
+        candleAcquiredAt: state.candleAcquiredAt ?? tickTime.toISOString(),
+        candleCloses,
+        p95PoolTradeSeconds: config.freshness_limits.pool_trade.p95_seconds,
+      });
+      publication = {
+        publicationHash: result.publicationHash,
+        runHash: result.runHash,
+        noteHash: result.noteHash,
+        graphHash: result.graphHash,
+      };
+    } catch (error) {
+      if (!(error instanceof DuplicatePublicationError)) throw error;
+      publication = {
+        publicationHash: error.publicationHash,
+        runHash: error.runHash,
+        noteHash: error.noteHash,
+        graphHash: error.graphHash,
+      };
+    }
+    state.publication = publication;
+    const at = clock.now().toISOString();
     await persistStage(
       'PUBLISHED',
-      { publicationHash, runHash, noteHash, graphHash },
+      {
+        publicationHash: publication.publicationHash,
+        runHash: publication.runHash,
+        noteHash: publication.noteHash,
+        graphHash: publication.graphHash,
+      },
       [
-        artifactStatement(new TextEncoder().encode(canonicalJson(manifest)), 'public', at),
-        artifactStatement(graphBytes, 'public', at),
-        artifactStatement(noteBytes, 'public', at),
-        artifactStatement(reportBytes, 'public', at),
-        {
-          sql: `INSERT OR IGNORE INTO publications (
-                  publication_hash, published_run_id, note_hash, graph_hash, run_hash,
-                  previous_publication_hash, stored_keys, published_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            publicationHash,
-            runId,
-            noteHash,
-            graphHash,
-            runHash,
-            prevPublicationHash,
-            canonicalJson(storedKeys),
-            at,
-          ],
-        },
         {
           sql: 'UPDATE runs SET graph_hash = ?, note_hash = ?, run_hash = ?, updated_at = ? WHERE run_id = ?',
-          args: [graphHash, noteHash, runHash, at, runId],
+          args: [publication.graphHash, publication.noteHash, publication.runHash, at, runId],
         },
       ],
     );
-
-    const stored = await db.execute({
-      sql: 'SELECT publication_hash, note_hash, graph_hash, run_hash FROM publications WHERE published_run_id = ?',
-      args: [runId],
-    });
-    const storedRow = stored.rows[0];
-    if (storedRow === undefined) {
-      throw new Error(`runPipeline: publication for ${runId} vanished after write`);
-    }
-    state.publication = {
-      publicationHash: String(storedRow.publication_hash),
-      runHash: String(storedRow.run_hash),
-      noteHash: String(storedRow.note_hash),
-      graphHash: String(storedRow.graph_hash),
-    };
   };
 
   const stageCompleted = async (): Promise<void> => {
