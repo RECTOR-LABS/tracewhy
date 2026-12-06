@@ -12,6 +12,20 @@ import { KEY_LIKE_PATTERN, keyLikeLabel, sha256Hex } from '../gate/lib.mjs';
 const ALLOWED_MATCH_FINGERPRINTS = new Set([
   // implementation plan, Task 2 Step 1: redactUrl fixture placeholder (api_key=k + 16 digits)
   'b2d62e3f5d225e6916a76b599d9a766e4474e96866547f13b991f3e9118a895d',
+  // scripts/gate/g11-gate.test.mjs:49 — placeholder API-key env fixture in test
+  'e8b666b8a085efaae98a69a899ca9882d863b75a55dd96b5c96eaeb8c1c58382',
+  // src/lib/coingecko/endpoints.test.ts:171 — placeholder apiKey fixture in test
+  '5a7840d9b1ac1dbb1737d538ababe53788f110248c55b36947bac2a89d456948',
+  // src/lib/coingecko/endpoints.ts:228 — schema field-name literal in API response schema
+  '91f7863f2d187a32c21b355ba7fe06ce25bcdaa1a966c124f3d6d253ebba5cc3',
+  // src/lib/coingecko/endpoints.ts:229 — schema field-name literal in API response schema
+  'fc9f2f569e388f0909396ecfb3d7477d36020bda8a465f3260e569d6fdfb4d1b',
+  // src/lib/coingecko/endpoints.ts:230 — schema field-name literal in API response schema
+  '7763e58d24028a27960afcb7f06c1f8b2752860d6166c1829f52da232f374ba2',
+  // src/lib/narration/llm.test.ts:108, :125 — placeholder apiKey fixture in test
+  '44a5d54755838343ac8ca9f9f72a531a957a542b45e6803d2265b66dfd8671cb',
+  // src/lib/narration/llm.test.ts:321 — placeholder Bearer-header assertion in test
+  '9cc1f872f57d0df91e40005776052a12ecb8bcae12b4e1df574ccbcbdd5886c1',
 ]);
 const globalKeyLikePattern = new RegExp(
   KEY_LIKE_PATTERN.source,
