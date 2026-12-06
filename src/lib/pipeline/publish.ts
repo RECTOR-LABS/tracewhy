@@ -84,6 +84,13 @@ export type PublishRunInput = {
   /** The recorded closes the sparkline plots (publisher-generated). */
   candleCloses: ReadonlyArray<PublishCandle>;
   p95PoolTradeSeconds: number;
+  /**
+   * The per-call acquisition metadata the manifest records (sanitized
+   * call_id/endpoint/as-of/status/raw hash only). Defaults to the run's own
+   * acquisition rows; the replay engine (Task 38) passes the original run's
+   * records — the replay consumed exactly those calls' recorded bytes.
+   */
+  acquisitionMeta?: AcquisitionMeta[];
 };
 
 export type PublishResult = {
@@ -171,7 +178,8 @@ async function readRunRow(db: DbClient, runId: string): Promise<RunRowFields> {
   };
 }
 
-interface AcquisitionMeta {
+/** Sanitized per-call metadata the manifest records — call_id, endpoint, as-of, status, raw hash. */
+export interface AcquisitionMeta {
   callId: string;
   endpoint: string;
   dataAsOf: string | null;
@@ -179,7 +187,7 @@ interface AcquisitionMeta {
   rawSha256: string;
 }
 
-/** Sanitized per-call metadata only — call_id, endpoint, as-of, status, hash. */
+/** The run's recorded acquisition metadata, in persisted row order. */
 async function readAcquisitionMeta(db: DbClient, runId: string): Promise<AcquisitionMeta[]> {
   const result = await db.execute({
     sql: `SELECT call_id, endpoint_template, data_as_of, http_status, raw_sha256
@@ -289,7 +297,7 @@ export async function publishRun(db: DbClient, input: PublishRunInput): Promise<
   }
 
   const runRow = await readRunRow(db, input.runId);
-  const acquisitionMeta = await readAcquisitionMeta(db, input.runId);
+  const acquisitionMeta = input.acquisitionMeta ?? (await readAcquisitionMeta(db, input.runId));
   const freshness = completeCandleAcquisitionAt(input.freshness, input.candleAcquiredAt);
 
   const at = input.clock.now().toISOString();
