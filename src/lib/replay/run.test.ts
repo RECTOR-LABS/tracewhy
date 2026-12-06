@@ -24,6 +24,8 @@ import { FakeClock } from '../scheduler/clock';
 import { buildPipelineDeps, type PipelineDeps } from '../pipeline/deps';
 import { runPipeline } from '../pipeline/run';
 import { QUOTE_MINT } from '../solana/verifier';
+import { planFallbackSentencePlan, renderPlannedSentence, type SentenceId } from '../notes/library';
+import type { EvidenceGraph } from '../graph/graph';
 import { replayRun, type ReplayResult } from './run';
 
 const TICK = '2026-12-06T12:15:00.000Z';
@@ -488,6 +490,10 @@ async function publishFixtureRun(db: DbClient, name: string): Promise<string> {
   return runId;
 }
 
+function wordCountOf(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
 /** Runs `body` under a global fetch sentinel that rejects on any invocation. */
 async function withFetchSentinel(body: () => Promise<void>): Promise<void> {
   const original = globalThis.fetch;
@@ -566,6 +572,7 @@ describe('replayRun (Task 38)', () => {
       expect(noteText).toContain(originalGraphParsed.moveInterval.move_start);
       expect(noteText).toContain(originalGraphParsed.moveInterval.move_end);
     }
+    expect(wordCountOf(noteText)).toBeLessThan(170);
 
     // The replay chains from the publication of record and increments replay_count,
     // never touching the scheduler's lease, active-run or last-publication pointers.
@@ -708,6 +715,64 @@ describe('replayRun (Task 38)', () => {
     const noteText = noteParsed.facts.join(' ');
     expect(noteText).toContain('REPLAY — recorded evidence, not live');
     expect(noteText).toContain(TICK);
+  });
+
+  it('golden replay of a near-cap fallback → prose plus disclosure stay under the 170-word cap', async () => {
+    const db = await openTestDb('nearcap.db');
+    const originalRunId = 'orig-nearcap';
+    await insertRun(db, originalRunId);
+    // Trending without the token: the fallback gains its attention sentence,
+    // pushing the full plan over the reduced budget the disclosure reserves.
+    const trendingWithoutToken = { coins: [TRENDING_OK.coins[0]] };
+    const dir = await writeFixtureDir('nearcap', {
+      cg: {
+        responses: cgScript().map((entry) =>
+          entry.path.includes('/search/trending') ? { path: entry.path, body: trendingWithoutToken } : entry,
+        ),
+      },
+      rpc: { responses: rpcScript() },
+      narration: NARRATION_ACCEPTED,
+    });
+    expect((await runPipeline(await makeDeps(db, dir), originalRunId)).lifecycle).toBe('SUCCEEDED');
+    await insertSchedulerState(db);
+
+    let result: ReplayResult | undefined;
+    await withFetchSentinel(async () => {
+      result = await replayRun(db, { replayOfRunId: originalRunId, clock: new FakeClock(REPLAY_AT) });
+    });
+    expect(result!.graphHashMatch).toBe(true);
+    expect(result!.sufficiencyHashMatch).toBe(true);
+
+    const noteParsed = JSON.parse(
+      new TextDecoder().decode(asBytes((await servingArtifact(db, result!.replayRunId, 'note')).bytes)),
+    ) as { headline: string; facts: string[] };
+    const visible = [noteParsed.headline, ...noteParsed.facts];
+    // The combined-word contract: prose + disclosure strictly under 170.
+    const totalWords = wordCountOf(visible.join(' '));
+    expect(totalWords).toBeLessThan(170);
+    expect(totalWords).toBeGreaterThanOrEqual(130);
+    expect(visible.join(' ')).toContain('REPLAY — recorded evidence, not live');
+
+    // The published prose is a prefix of the full fallback plan (trailing
+    // sentences dropped under the reduced budget), not an arbitrary subset.
+    const replayGraph = JSON.parse(
+      new TextDecoder().decode(asBytes((await servingArtifact(db, result!.replayRunId, 'graph')).bytes)),
+    ) as EvidenceGraph;
+    const fullPlan = planFallbackSentencePlan(replayGraph as Parameters<typeof planFallbackSentencePlan>[0], replayGraph.sufficiency);
+    // The plan's sentences after the headline are the note's facts.
+    const fullFacts = fullPlan.sentences
+      .slice(1)
+      .map((sentence) =>
+        renderPlannedSentence(sentence.sentence_id as SentenceId, sentence.fact_slot_ids, {
+          graph: replayGraph as Parameters<typeof renderPlannedSentence>[2]['graph'],
+          sufficiency: replayGraph.sufficiency,
+        }),
+      );
+    const publishedProse = noteParsed.facts.slice(0, -1); // minus the disclosure line
+    if (wordCountOf(fullFacts.join(' ')) + wordCountOf(noteParsed.facts[noteParsed.facts.length - 1]!) >= 170) {
+      expect(publishedProse.length).toBeLessThan(fullFacts.length);
+    }
+    expect(fullFacts.slice(0, publishedProse.length)).toEqual(publishedProse);
   });
 
   it('replay never constructs an HTTP client', async () => {

@@ -28,7 +28,9 @@
  * to the original's), the note is the deterministic fallback rendering plus
  * the §5 replay disclosure (original evidence window, original run
  * timestamp, replay instant, original run ID, `REPLAY — recorded evidence,
- * not live`) — increments `replay_count`, and never touches the scheduler's
+ * not live`, counting toward the §12.6 <170 note cap — the fallback planner
+ * renders against the reduced budget) — increments `replay_count`, and never
+ * touches the scheduler's
  * lease, active-run or last-publication pointers: a replay is not a current
  * publication and sends nothing (§5, §22).
  */
@@ -47,6 +49,7 @@ import {
   TerminalFailure,
   type FreshnessAssessment,
   type Note,
+  type SentencePlan,
   type Sufficiency,
 } from '../entities';
 import {
@@ -57,7 +60,13 @@ import {
   type GraphParts,
 } from '../graph/graph';
 import { validateNoteText, validateSelection, type ModelSelection } from '../narration/validate';
-import { planFallbackSentencePlan, renderNote } from '../notes/library';
+import {
+  SENTENCE_LIBRARY_VERSION,
+  planFallbackSentencePlan,
+  renderNote,
+  renderPlannedSentence,
+  type SentenceId,
+} from '../notes/library';
 import {
   publishRun,
   verifyPublication,
@@ -88,6 +97,9 @@ class ReplayIntegrityError extends Error {
 }
 
 const REPLAY_BANNER = 'REPLAY — recorded evidence, not live.';
+
+/** §12.6: the validator rejects notes at or over 170 words — the disclosure included. */
+const MAX_NOTE_WORDS = 170;
 
 /** The un-run classification (the stage machine's initial state). */
 const UNCLASSIFIED_MOVE: MoveClassification = {
@@ -391,25 +403,30 @@ async function reconstructMove(
 // Replay publication
 // ---------------------------------------------------------------------------
 
+/** Word counting exactly as the note renderer's §12.6 cap applies it. */
+function wordCountOf(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
 /**
  * The §5 replay disclosure appended to the rendered note: original evidence
  * window, original run timestamp, replay instant, original run ID, banner.
  * Engine text, not registry prose — it carries no causal claim and passes
- * the same §12.6 validator before publication.
- *
- * §12.6's word limit counts agent prose "excluding citations and manifest
- * metadata": `word_count` stays the registry-prose count `renderNote`
- * validated, and the disclosure line — run ID, instants, banner, replay
- * metadata rather than prose — is validated as its own text.
+ * the same §12.6 validator before publication. Per the §12.6 ruling of
+ * record (controller, fix round 1) it is rendered note body text and counts
+ * toward the strict <170 cap — neither a citation nor manifest metadata.
  */
-function appendReplayDisclosure(note: Note, original: OriginalRun, graph: EvidenceGraph, replayAt: string): void {
+function replayDisclosureText(original: OriginalRun, graph: EvidenceGraph, replayAt: string): string {
   const windowText =
     graph.moveInterval !== null
       ? `evidence window ${graph.moveInterval.move_start} to ${graph.moveInterval.move_end}`
       : graph.tradeCoverage !== null
         ? `evidence window ${graph.tradeCoverage.requested_start} to ${graph.tradeCoverage.requested_end}`
         : `evidence instant ${original.scheduledAt}`;
-  const disclosure = `${REPLAY_BANNER} Run ${original.runId}: ${windowText}, recorded ${original.scheduledAt}, replayed ${replayAt}.`;
+  return `${REPLAY_BANNER} Run ${original.runId}: ${windowText}, recorded ${original.scheduledAt}, replayed ${replayAt}.`;
+}
+
+function appendReplayDisclosure(note: Note, disclosure: string, graph: EvidenceGraph): void {
   const report = validateNoteText(disclosure, graph);
   if (!report.ok) {
     throw new Error(
@@ -417,6 +434,46 @@ function appendReplayDisclosure(note: Note, original: OriginalRun, graph: Eviden
     );
   }
   note.facts = [...note.facts, disclosure];
+}
+
+/**
+ * The deterministic fallback plan rendered against the reduced §12.6 budget:
+ * prose + disclosure must stay strictly under 170 words combined, so the
+ * planner's sentence set drops trailing sentences until the prose fits
+ * `169 − disclosureWords` (the headline and the verdict line rendered as
+ * `missing_or_unknown_text` always survive; dropping trailing sentences
+ * never breaks per-sentence citation resolution).
+ */
+function fittedFallbackPlan(
+  graph: EvidenceGraph,
+  sufficiency: Sufficiency,
+  disclosureWords: number,
+): SentencePlan {
+  const full = planFallbackSentencePlan(graph, sufficiency);
+  const maxProseWords = MAX_NOTE_WORDS - 1 - disclosureWords;
+  const textOf = (sentence: { sentence_id: string; fact_slot_ids: string[] }): string =>
+    renderPlannedSentence(sentence.sentence_id as SentenceId, sentence.fact_slot_ids, { graph, sufficiency });
+  const proseWordsOf = (sentences: Array<{ sentence_id: string; fact_slot_ids: string[] }>): number =>
+    wordCountOf(sentences.map(textOf).join(' '));
+
+  const sentences = full.sentences.map((sentence) => ({ ...sentence, fact_slot_ids: [...sentence.fact_slot_ids] }));
+  let proseWords = proseWordsOf(sentences);
+  while (proseWords > maxProseWords && sentences.length > 1) {
+    sentences.pop();
+    proseWords = proseWordsOf(sentences);
+  }
+  if (proseWords > maxProseWords) {
+    throw new Error(
+      `replay: fallback headline plus disclosure cannot fit the ${MAX_NOTE_WORDS}-word note cap`,
+    );
+  }
+  return {
+    version: SENTENCE_LIBRARY_VERSION,
+    hypothesis_order: [...full.hypothesis_order],
+    sentences,
+    sentence_text_hash: canonicalHash(sentences.map(textOf)),
+    validation: full.validation,
+  };
 }
 
 interface ReplayPublication {
@@ -467,10 +524,13 @@ async function replayPublishedBundle(
     throw new ReplayIntegrityError('reconstructed sufficiency does not reproduce the published verdict document');
   }
 
-  // The replay note: the deterministic fallback plan through the same
-  // validation and renderer as the run cycle, then the §5 disclosure. The
-  // engine never calls a narration model (§5).
-  const fallbackPlan = planFallbackSentencePlan(graph, reconstructed);
+  // The replay note: the deterministic fallback plan rendered against the
+  // reduced §12.6 budget (prose + disclosure strictly under 170 words),
+  // through the same validation and renderer as the run cycle, then the §5
+  // disclosure. The engine never calls a narration model (§5).
+  const replayAt = clock.now().toISOString();
+  const disclosure = replayDisclosureText(original, graph, replayAt);
+  const fallbackPlan = fittedFallbackPlan(graph, reconstructed, wordCountOf(disclosure));
   const selection: ModelSelection = {
     hypothesis_order: [...fallbackPlan.hypothesis_order],
     sentence_plan: fallbackPlan.sentences.map((sentence) => [sentence.sentence_id, [...sentence.fact_slot_ids]]),
@@ -483,8 +543,7 @@ async function replayPublishedBundle(
   }
   const note = renderNote({ ...fallbackPlan, validation: report }, graph, reconstructed);
   note.mode = 'REPLAY';
-  const replayAt = clock.now().toISOString();
-  appendReplayDisclosure(note, original, graph, replayAt);
+  appendReplayDisclosure(note, disclosure, graph);
   NoteSchema.parse(note);
 
   // The replay's own bundle: the reconstructed graph content-addressed, the
