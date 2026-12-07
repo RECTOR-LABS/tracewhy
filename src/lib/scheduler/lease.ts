@@ -304,7 +304,10 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
     runInTransaction(db, async (tx) => {
       const now = input.clock.now();
       const nowIso = now.toISOString();
-      await ensureState(tx, input.profile, now);
+      // The single scheduler_state row belongs to the production scheduler
+      // (Task 43 ruling on the T23 review carry): a fresh insert made by a
+      // demo run still carries the production config hash and due pointer.
+      await ensureState(tx, 'production', now);
 
       // A retry is any run already claiming the tick: the original or the
       // latest of its recovery attempts (both share schedule_tick).
@@ -328,11 +331,16 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
       if (!lease.acquired) {
         // The active run (from an earlier tick) still holds the target: this
         // invocation must not publish. Summarize the tick; the next
-        // invocation's recovery path owns the chain.
-        await tx.execute({
-          sql: 'INSERT OR IGNORE INTO skipped_ticks (tick_key, scheduled_at, recorded_at) VALUES (?, ?, ?)',
-          args: [input.tickKey, input.scheduledAt, nowIso],
-        });
+        // invocation's recovery path owns the chain. Only production
+        // boundaries enter the §5.7 ledger (T43 fix 2): a busy demo minute
+        // is not a missed production boundary, so demo invocations return
+        // BUSY_SKIPPED without writing a skipped_ticks row.
+        if (input.profile === 'production') {
+          await tx.execute({
+            sql: 'INSERT OR IGNORE INTO skipped_ticks (tick_key, scheduled_at, recorded_at) VALUES (?, ?, ?)',
+            args: [input.tickKey, input.scheduledAt, nowIso],
+          });
+        }
         return { disposition: 'BUSY_SKIPPED', tickKey: input.tickKey };
       }
 
@@ -388,12 +396,24 @@ export async function createRun(db: DbClient, input: CreateRunInput): Promise<Cr
           nowIso,
         ],
       });
+      // The active-run pointer is shared (a demo run under the lease must
+      // stay visible to resumeOrRecover's terminal-repair path), but the
+      // production due pointer is not: demo semantics never advance it
+      // (Task 43 ruling on the T23 review carry).
       await tx.execute({
         sql: `UPDATE scheduler_state
-              SET active_run_id = ?, next_due_tick = ?, updated_at = ?
+              SET active_run_id = ?, updated_at = ?
               WHERE state_id = 1`,
-        args: [runId, computeNextTick(scheduled, input.profile).toISOString(), nowIso],
+        args: [runId, nowIso],
       });
+      if (input.profile === 'production') {
+        await tx.execute({
+          sql: `UPDATE scheduler_state
+                SET next_due_tick = ?, updated_at = ?
+                WHERE state_id = 1`,
+          args: [computeNextTick(scheduled, input.profile).toISOString(), nowIso],
+        });
+      }
       // A tick that ultimately produced a run is not a skipped tick: drop any
       // summary recorded while the lease was busy.
       await tx.execute({

@@ -56,7 +56,8 @@ function makeClient(script: Array<Response | Error>): {
   return { client, calls, sleeps: sleepCtl.requested };
 }
 
-const bytesOf = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+const bytesOf = (value: unknown): Uint8Array<ArrayBuffer> =>
+  new TextEncoder().encode(JSON.stringify(value));
 
 const jsonResponse = (value: unknown, headers: Record<string, string> = {}): Response =>
   new Response(bytesOf(value), { status: 200, headers });

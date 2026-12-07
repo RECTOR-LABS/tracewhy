@@ -134,7 +134,7 @@ export const HypothesisType = z.enum([
 // Shared fragments
 // ---------------------------------------------------------------------------
 
-const RunMode = z.enum(['LIVE', 'REPLAY']);
+export const RunMode = z.enum(['LIVE', 'REPLAY']);
 
 const RunProfile = z.enum(['production', 'demo']);
 

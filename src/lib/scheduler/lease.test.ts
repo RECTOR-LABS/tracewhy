@@ -209,6 +209,33 @@ describe('createRun', () => {
     }
   });
 
+  it('returns BUSY_SKIPPED for a demo tick at a non-boundary minute without writing a skipped_ticks row (T43 fix 2)', async () => {
+    const db = await openDbOn('busy-demo.db');
+    try {
+      // A foreign unexpired lease: a production run mid-execution.
+      const clock = clockAt();
+      await createRun(db, createRunInput(tickKey(instantAt(0)), instantAt(0), clock));
+
+      // Demo minute :03 — not a quarter boundary; the production lease still
+      // has 840 s left.
+      const demoMinute = instantAt(3);
+      const demoKey = tickKey(demoMinute, 'demo');
+      const blocked = await createRun(db, {
+        tickKey: demoKey,
+        scheduledAt: demoMinute,
+        profile: 'demo',
+        clock,
+      });
+      expect(blocked).toEqual({ disposition: 'BUSY_SKIPPED', tickKey: demoKey });
+      expect(await runCount(db)).toBe(1);
+
+      const rs = await db.execute('SELECT tick_key FROM skipped_ticks');
+      expect(rs.rows).toHaveLength(0);
+    } finally {
+      db.close();
+    }
+  });
+
   it('treats a recovery run of the same tick as a duplicate of that tick', async () => {
     const db = await openDbOn('duplicate-recovery.db');
     try {

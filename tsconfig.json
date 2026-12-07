@@ -1,11 +1,13 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "ES2024.Promise"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
@@ -14,5 +16,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "exclude": ["node_modules", "dist", ".astro"]
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["node_modules", "dist"]
 }

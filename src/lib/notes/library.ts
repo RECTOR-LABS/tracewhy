@@ -98,7 +98,7 @@ export type SentenceId =
   | 'disclosure.sourcesOnly';
 
 /** The pre-registered asset's display symbol (ADR-5 target; §12.4 names raw_JUP, §12.6 examples use JUP). */
-const TOKEN_DISPLAY = 'JUP';
+export const TOKEN_DISPLAY = 'JUP';
 
 /** The note word limit is strict: the validator rejects ≥ 170 (§12.6). */
 const MAX_NOTE_WORDS = 170;

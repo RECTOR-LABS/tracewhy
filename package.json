@@ -10,8 +10,10 @@
   "scripts": {
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit"
+    "typecheck": "astro sync && tsc --noEmit && astro check",
+    "build": "astro build",
+    "build:test": "ASTRO_TEST=1 astro build",
+    "start": "node dist/server/entry.mjs"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
