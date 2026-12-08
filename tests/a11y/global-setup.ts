@@ -17,6 +17,9 @@ export const RUN_FAILURE = '0d000000-0000-4000-8000-0000000000c2';
 export const RUN_REPLAY = '0d000000-0000-4000-8000-0000000000c3';
 export const RUN_QUIET = '0d000000-0000-4000-8000-0000000000c4';
 export const RUN_DEMO = '0d000000-0000-4000-8000-0000000000c5';
+// No artifacts seeded for this run row: the loadRunBundle throw renders the
+// fail-closed 503 view on both HTML routes (§20 artifactless bundle).
+export const RUN_ARTIFACTLESS = '0d000000-0000-4000-8000-0000000000c6';
 
 export const DB_FILE = join(process.cwd(), '.tracewhy-axe.db');
 export const DB_URL = `file:${DB_FILE}`;
@@ -55,6 +58,9 @@ export default async function globalSetup(): Promise<void> {
       profile: 'demo',
       withStages: true,
     });
+    // Run row only — no projections: loadRunBundle throws, both HTML routes
+    // render the fail-closed 503 view the matrix scans below.
+    await task55SeedRun(db, { runId: RUN_ARTIFACTLESS, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT' });
 
     for (const [runId, kind, verdict] of [
       [RUN_MOVE, 'move', 'CONTEXT_SUFFICIENT'],

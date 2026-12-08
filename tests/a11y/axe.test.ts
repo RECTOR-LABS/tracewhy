@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 import { test, expect, type Page } from '@playwright/test';
 
-import { RUN_DEMO, RUN_FAILURE, RUN_MOVE, RUN_QUIET, RUN_REPLAY } from './global-setup';
+import { RUN_ARTIFACTLESS, RUN_DEMO, RUN_FAILURE, RUN_MOVE, RUN_QUIET, RUN_REPLAY } from './global-setup';
 
 let axeSource: string;
 
@@ -67,6 +67,8 @@ test.describe('axe matrix over fixture views (Task 55)', () => {
     ['permalink (replay)', `/runs/${RUN_REPLAY}/`],
     ['permalink (demo)', `/runs/${RUN_DEMO}/`],
     ['attribution reference', '/docs/attribution'],
+    ['fail-closed (503)', `/runs/${RUN_ARTIFACTLESS}/`],
+    ['fail-closed (503, print)', `/runs/${RUN_ARTIFACTLESS}/print`],
   ];
 
   for (const [name, path] of views) {
