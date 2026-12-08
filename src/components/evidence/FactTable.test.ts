@@ -46,6 +46,31 @@ const ATTRIBUTION = {
   solana_rpc: 'Onchain figures read directly from Solana RPC (getAccountInfo, finalized).',
 };
 
+/**
+ * The per-row attribution map the run page resolves via the data layer
+ * (`rowAttribution`, Task 52's seam). Block assignments mirror that layer's
+ * FR-24 ruling so the rendered-output assertions keep their teeth; the
+ * resolution itself is asserted in src/lib/public/attribution.test.ts.
+ */
+const ROW_ATTRIBUTION: Record<string, string> = {
+  'F-001': ATTRIBUTION.coingecko_market,
+  'F-002': ATTRIBUTION.geckoterminal,
+  'F-003': ATTRIBUTION.coingecko_market,
+  'F-004': ATTRIBUTION.coingecko_market,
+  'F-005': ATTRIBUTION.solana_rpc,
+  'F-006': ATTRIBUTION.geckoterminal,
+  'pool:reserve_ratio': ATTRIBUTION.solana_rpc,
+  'pool:reserve_ratio_change_pct': ATTRIBUTION.solana_rpc,
+};
+
+const renderFactTable = async (rows: Observation[]): Promise<string> =>
+  render(FactTable, {
+    observations: rows,
+    attributionByFactId: Object.fromEntries(
+      rows.map((o) => [o.fact_id, ROW_ATTRIBUTION[o.fact_id] ?? ATTRIBUTION.coingecko_market]),
+    ),
+  });
+
 const obs = (over: Partial<Observation> & Pick<Observation, 'fact_id' | 'class' | 'subject' | 'value'>): Observation => ({
   run_id: 'run-1',
   unit: '',
@@ -112,7 +137,7 @@ describe('FactTable — byte-exact numeric rendering', () => {
   ];
 
   it('every rendered numeric carries a data-fact-id from the graph and equals it byte-for-byte', async () => {
-    const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    const html = await renderFactTable(observations);
     const ids = [...html.matchAll(/data-fact-id="([^"]+)"/g)].map((m) => m[1]!);
     const graphIds = new Set(observations.map((o) => o.fact_id));
     // Reverse direction: every id the component emits exists in the input graph.
@@ -125,7 +150,7 @@ describe('FactTable — byte-exact numeric rendering', () => {
   });
 
   it('each row shows class badge, subject, unit, window and as_of', async () => {
-    const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    const html = await renderFactTable(observations);
     expect(html).toContain('SOL price');
     expect(html).toContain('USD');
     expect(html).toContain('2026-12-08T11:45:00Z');
@@ -136,7 +161,7 @@ describe('FactTable — byte-exact numeric rendering', () => {
   });
 
   it('derived rows print the formula and input fact IDs verbatim', async () => {
-    const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    const html = await renderFactTable(observations);
     expect(html).toContain('(end - start) / start * 100');
     expect(html).toContain('F-001');
     expect(html).toContain('F-004');
@@ -147,15 +172,15 @@ describe('FactTable — byte-exact numeric rendering', () => {
       observations: [
         obs({ fact_id: 'F-010', class: 'DERIVED_OBSERVATION', subject: 'x', value: '1.0', unit: '%', provisional: true, stale: true, truncated: true }),
       ],
-      attribution: ATTRIBUTION,
+      attributionByFactId: { 'F-010': ATTRIBUTION.coingecko_market },
     });
     expect(html).toContain('provisional');
     expect(html).toContain('stale');
     expect(html).toContain('truncated');
   });
 
-  it('renders each attribution string beside the matching block, from props', async () => {
-    const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+  it('renders each attribution string beside its row, strictly from props', async () => {
+    const html = await renderFactTable(observations);
     // CoinGecko-market beside market/derived-from-market rows (F-001…F-004).
     expect(html).toContain(ATTRIBUTION.coingecko_market);
     // GeckoTerminal beside pool rows (F-002) and derived-from-pool rows (F-006).
@@ -178,7 +203,7 @@ describe('FactTable — byte-exact numeric rendering', () => {
   });
 
   it('numbers render in tabular-nums mono (register trait)', async () => {
-    const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    const html = await renderFactTable(observations);
     expect(html).toMatch(/tabular-nums/);
     expect(html).toMatch(/font-mono/);
   });

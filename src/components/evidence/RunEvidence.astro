@@ -1,0 +1,191 @@
+---
+/* Run evidence body (Task 53): the three-zone judge view shared byte-for-byte
+ * by the permalink and print routes — zone 1 verdict strip + config panel,
+ * zone 2 the evidence body (note body FIRST, then facts incl. chain facts,
+ * events, hypotheses, coverage, acquisition log), zone 3 delivery row +
+ * provenance footer. Banners render above zone 1. Everything arrives parsed
+ * from the run bundle + runs row (nothing outside them is read); attribution
+ * strings are resolved by the data layer and injected as props (FR-24).
+ * Zero-JS register: no script, no style element, no style attribute. */
+import type { Acquisition, Note, Run } from '../../lib/entities';
+import type { Manifest } from '../../lib/entities';
+import type { DeliveryProjection } from '../../lib/public/load';
+import type { EvidenceGraph } from '../../lib/graph/graph';
+import Banner from './Banner.astro';
+import VerdictStrip from './VerdictStrip.astro';
+import ConfigPanel from './ConfigPanel.astro';
+import StatusPanel from './StatusPanel.astro';
+import RunTimelineStrip from './RunTimelineStrip.astro';
+import NoteBody from './NoteBody.astro';
+import FactTable from './FactTable.astro';
+import ChainFacts from './ChainFacts.astro';
+import MissingDataChips from './MissingDataChips.astro';
+import EventsTimeline from './EventsTimeline.astro';
+import HypothesisCards from './HypothesisCards.astro';
+import CoveragePanel from './CoveragePanel.astro';
+import AcquisitionLog from './AcquisitionLog.astro';
+import DeliveryRow from './DeliveryRow.astro';
+import ProvenanceFooter from './ProvenanceFooter.astro';
+import { attributionFor, rowAttribution } from '../../lib/public/attribution';
+import { loadTargetConfig } from '../../config/target';
+
+type IdentityCheck = Manifest['identity_resolution']['checks'][number];
+
+interface Props {
+  run: Run;
+  manifest: Manifest;
+  graph: EvidenceGraph;
+  note: Note;
+  delivery: DeliveryProjection;
+  /** Publisher-generated sparkline SVG, inlined verbatim when present. */
+  sparklineSvg: string | null;
+}
+
+const { run, manifest, graph, note, delivery, sparklineSvg } = Astro.props;
+
+const target = loadTargetConfig(run.profile);
+const schedule =
+  target.schedule.profile === 'demo'
+    ? `every ${target.schedule.cadence_seconds}s (demo)`
+    : `every ${target.schedule.cadence_minutes}min (:00/:15/:30/:45 UTC)`;
+
+const config = {
+  coinId: manifest.identity_resolution.coinId,
+  mint: manifest.identity_resolution.mint,
+  network: manifest.identity_resolution.network,
+  pool: manifest.identity_resolution.pool,
+  dexFamily: manifest.identity_resolution.dexFamily,
+  schedule,
+  profile: run.profile,
+  configHash: manifest.config_hash,
+};
+
+/* The manifest's acquisition projection is slim (call_id, endpoint,
+ * data_as_of, status): the log's retry/truncation chips are absent from it
+ * and render only when the manifest carries them. */
+const acquisitionRows: Acquisition[] = manifest.acquisitions.map(
+  (a) =>
+    ({
+      call_id: a.call_id,
+      run_id: a.call_id,
+      endpoint_template: a.endpoint,
+      sanitized_params: {},
+      request_started_at: '',
+      http_status: a.status,
+      attempts: 1,
+      data_as_of: a.data_as_of,
+      schema_version: null,
+      truncated: false,
+      created_at: '',
+      missing_reason: undefined,
+    }) as unknown as Acquisition,
+);
+
+const failedIdentityCheck: IdentityCheck | undefined = manifest.identity_resolution.checks.find((check) => !check.pass);
+const meaning = `Run lifecycle ${run.lifecycle}; pipeline stopped at stage ${run.stage}.`;
+
+/** Stage timeline: one block per persisted stage timestamp. */
+const STAGE_ORDER = [
+  'TRIGGERED',
+  'RESOLVED',
+  'ACQUIRED_BASE',
+  'MOVE_CLASSIFIED',
+  'ACQUIRED_WINDOW',
+  'VERIFIED',
+  'CLASSIFIED',
+  'NARRATED',
+  'PUBLISHED',
+  'COMPLETED',
+] as const;
+const timestamps = run.stage_timestamps ?? {};
+const timelineStates = STAGE_ORDER.filter((stage) => stage in timestamps).map((stage, index, stages) => ({
+  dim: stage,
+  token:
+    run.lifecycle === 'FAILED' && index === stages.length - 1
+      ? 'FAILED'
+      : run.lifecycle === 'SUCCEEDED'
+        ? 'SUCCEEDED'
+        : 'RUNNING',
+}));
+
+/* FR-24: the manifest's attributions are the single source of truth; per-row
+ * resolution (transitive chain-cited derived rows → RPC block) happens here,
+ * at the data boundary — FactTable receives strings only. */
+const attribution = {
+  coingecko_market: attributionFor(manifest, 'coingecko_market'),
+  geckoterminal: attributionFor(manifest, 'geckoterminal'),
+  solana_rpc: attributionFor(manifest, 'solana_rpc'),
+};
+const chainFactIds = new Set(graph.chainFacts.map((fact) => fact.chain_fact_id));
+const attributionByFactId = Object.fromEntries(
+  graph.observations.map((observation) => [
+    observation.fact_id,
+    rowAttribution(manifest, graph.observations, observation, chainFactIds),
+  ]),
+);
+---
+
+{
+  run.mode === 'REPLAY' && <Banner kind="REPLAY" originalRunId={run.replay_of_run_id} />
+}
+{
+  run.profile === 'demo' && <Banner kind="DEMO" />
+}
+
+<section class="flex flex-col gap-3" data-testid="zone-status">
+  <VerdictStrip
+    verdict={manifest.sufficiency_verdict}
+    causeStatus={note.verdict === 'CONTEXT_SUFFICIENT' && note.cause_unknown === 'CAUSE_UNKNOWN' ? 'CAUSE_UNKNOWN' : undefined}
+    asOf={manifest.published_at}
+    configHashShort={manifest.config_hash.slice(0, 8)}
+    terminalFailure={run.terminal_failure}
+    sourcesMissing={graph.sufficiency.missing_optional.length > 0}
+  />
+  {timelineStates.length > 0 && <RunTimelineStrip states={timelineStates} />}
+  <div class="flex flex-col gap-3 md:flex-row md:items-start">
+    <ConfigPanel config={config} />
+  </div>
+  {run.terminal_failure && (
+    <StatusPanel
+      terminalFailure={run.terminal_failure}
+      meaning={meaning}
+      expected={failedIdentityCheck?.expected}
+      observed={failedIdentityCheck?.observed}
+    />
+  )}
+</section>
+
+<section class="flex flex-col gap-6" data-testid="zone-evidence">
+  <NoteBody note={note} graph={graph} />
+  {
+    sparklineSvg && (
+      <figure class="rounded-lg border border-border-default bg-bg-emphasis p-4 text-content-emphasis" data-testid="move-sparkline">
+        <h2 class="text-xs font-semibold text-content-subtle">Move interval: candle closes</h2>
+        <div class="mt-2 w-full text-content-muted">
+          <Fragment set:html={sparklineSvg} />
+        </div>
+      </figure>
+    )
+  }
+  <FactTable observations={graph.observations} attributionByFactId={attributionByFactId} />
+  {graph.chainFacts.length > 0 && <ChainFacts facts={graph.chainFacts} attribution={attribution} />}
+  <MissingDataChips
+    missing={graph.sufficiency.missing_required}
+    optional={graph.sufficiency.missing_optional}
+  />
+  <EventsTimeline events={graph.events} attribution={attributionFor(manifest, 'coingecko_market')} />
+  <HypothesisCards
+    hypotheses={graph.hypotheses}
+    sufficiency={graph.sufficiency}
+    moveRun={graph.moveInterval !== null}
+  />
+  {graph.moveInterval && graph.tradeCoverage && (
+    <CoveragePanel move={graph.moveInterval} coverage={graph.tradeCoverage} />
+  )}
+  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} />
+</section>
+
+<section class="flex flex-col gap-3" data-testid="zone-provenance">
+  <DeliveryRow deliveryStatus={delivery.delivery_status} channel={delivery.channel ?? undefined} failureReason={delivery.failure_reason ?? undefined} />
+  <ProvenanceFooter manifest={manifest} sentencePlanHash={note.sentence_plan_hash} />
+</section>

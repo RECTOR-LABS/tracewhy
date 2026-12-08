@@ -1,0 +1,50 @@
+---
+/* Run permalink (Task 53; SPEC-FE §4/§7, SPEC-UIUX §5): `GET /runs/{run_id}/`.
+ * Three-zone judge view over `loadRunBundle` + the runs row — nothing else is
+ * read. `<title>` = run ID + verdict; exactly one h1 (the note headline, in
+ * NoteBody); zero client JS, zero style elements/attributes (external
+ * stylesheets only). HTML responses carry `no-cache` + a content-derived
+ * ETag. Unknown runs 404. */
+import '../../../styles/tokens.css';
+import Base from '../../../layouts/Base.astro';
+import RunEvidence from '../../../components/evidence/RunEvidence.astro';
+import { deliveryProjectionFromBytes, loadRunBundle, matchesEtag, servingDb } from '../../../lib/public/load';
+import { ManifestSchema } from '../../../lib/entities';
+import type { EvidenceGraph } from '../../../lib/graph/graph';
+import type { Note } from '../../../lib/entities';
+
+const { runId } = Astro.params;
+if (runId === undefined) return new Response('Bad request', { status: 400 });
+
+const bundle = await loadRunBundle(await servingDb(), runId);
+if (bundle === null) return new Response('Not found', { status: 404 });
+
+const decoder = new TextDecoder();
+const manifest = ManifestSchema.parse(JSON.parse(decoder.decode(bundle.manifest)));
+const graph = JSON.parse(decoder.decode(bundle.graph)) as EvidenceGraph;
+const note = JSON.parse(decoder.decode(bundle.note)) as Note;
+const delivery = deliveryProjectionFromBytes(runId, bundle.delivery);
+const sparklineSvg = bundle.sparkline === null ? null : decoder.decode(bundle.sparkline);
+
+const etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}"`;
+Astro.response.headers.set('cache-control', 'no-cache');
+Astro.response.headers.set('etag', etag);
+if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {
+  return new Response(null, { status: 304 });
+}
+
+const title = `${runId} — ${manifest.sufficiency_verdict}`;
+---
+
+<Base title={title}>
+  <main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-8" data-testid="run-permalink" data-run-id={runId}>
+    <RunEvidence
+      run={bundle.run}
+      manifest={manifest}
+      graph={graph}
+      note={note}
+      delivery={delivery}
+      sparklineSvg={sparklineSvg}
+    />
+  </main>
+</Base>

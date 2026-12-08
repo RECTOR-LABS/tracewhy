@@ -1,0 +1,76 @@
+/* Hallmark · TraceWhy print layer, the print route's paper styling (SPEC-FE §7).
+ *
+ * The run permalink's same DOM, restyled for paper.
+ * Banners collapse to labeled text lines, the note zone stays intact, fact
+ * citations print as footnote-style references (fact id + full hash via the
+ * provenance footer), hypothesis cards never split from their links, and the
+ * attribution strip is forced onto the final page. Linked from
+ * /runs/{run_id}/print only — external stylesheet, no inline styles
+ * (zero-JS register). */
+
+@media print {
+  /* Never let a browser chrome remnant or background bleed through. */
+  html,
+  body {
+    background: var(--bg-default);
+    color: var(--content-default);
+    overflow: visible;
+  }
+
+  /* Banners collapse to labeled text lines — no chips, no color reliance. */
+  [data-testid='banner-replay'],
+  [data-testid='banner-demo'] {
+    border: 1px solid var(--border-default);
+    border-radius: 0;
+    background: var(--bg-default);
+    color: var(--content-default);
+    padding: 2pt 4pt;
+  }
+
+  /* Page breaks: a hypothesis card never splits from its links. */
+  [data-testid='hypothesis-card'],
+  [data-testid='note-body'],
+  [data-testid='event-item'],
+  [data-testid='config-panel'],
+  [data-testid='status-panel'] {
+    break-inside: avoid;
+  }
+
+  [data-testid='fact-table'],
+  [data-testid='events-timeline'],
+  [data-testid='acquisition-log'],
+  [data-testid='chain-facts'] {
+    break-inside: auto;
+  }
+
+  /* Citations print as footnote-style references: the fact id renders as a
+   * raised marker; the full hash chain lives in the provenance footer. */
+  code[data-fact-id] {
+    font-size: 7pt;
+    vertical-align: super;
+    border: none;
+    background: var(--bg-default);
+    color: var(--content-default);
+  }
+
+  span[data-fact-id] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Source-text blocks keep their visible "not an agent assertion" label. */
+  [data-testid='source-text-block'] {
+    border: 1px dashed var(--border-default);
+    background: var(--bg-default);
+  }
+
+  /* Interactive-only affordances drop on paper. */
+  [role='tooltip'] {
+    display: none;
+  }
+
+  /* The attribution strip is forced onto the final page. */
+  [data-testid='provenance-footer'] {
+    break-before: page;
+    break-inside: avoid;
+  }
+}

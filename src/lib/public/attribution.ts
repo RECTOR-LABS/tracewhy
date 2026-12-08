@@ -7,7 +7,7 @@
  * Em-dash ruling: copy composes in this layer; templates render expressions.
  */
 
-import type { Manifest } from '../entities';
+import type { Manifest, Observation } from '../entities';
 
 /** The manifest attribution keys, which are also the evidence source kinds. */
 export type AttributionSource = 'coingecko_market' | 'geckoterminal' | 'solana_rpc';
@@ -39,4 +39,54 @@ export function attributionFor(
   if (meta.provider) parts.push(`provider ${meta.provider}`);
   if (meta.contextSlot !== undefined) parts.push(`context_slot ${meta.contextSlot}`);
   return `${base} — ${parts.join(', ')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Per-row attribution (FR-24 block rule) — the seam the run page wires into
+// FactTable's `attributionByFactId` prop. Templates never resolve blocks.
+// ---------------------------------------------------------------------------
+
+/** Strongest provenance first (chain > pool > market). */
+const BLOCK_PRIORITY = ['solana_rpc', 'geckoterminal', 'coingecko_market'] as const;
+
+type AttributionBlock = (typeof BLOCK_PRIORITY)[number];
+
+const blockOf = (o: Observation): AttributionBlock => {
+  if (o.class === 'CHAIN_OBSERVATION') return 'solana_rpc';
+  if (o.class === 'POOL_OBSERVATION' || o.class === 'TRADE_OBSERVATION') return 'geckoterminal';
+  return 'coingecko_market';
+};
+
+/**
+ * The attribution string rendered beside one observation row. Derived rows
+ * resolve TRANSITIVELY through derivation_input_fact_ids (seen-set cycle
+ * guard): inputs citing chain facts — the `chain_*` evidence records the
+ * ChainFacts block renders, named in `chainFactIds` — resolve to the RPC
+ * block; otherwise strongest provenance wins (chain > pool > market).
+ */
+export function rowAttribution(
+  manifest: Manifest,
+  observations: readonly Observation[],
+  observation: Observation,
+  chainFactIds: ReadonlySet<string>,
+): string {
+  if (observation.class !== 'DERIVED_OBSERVATION') return attributionFor(manifest, blockOf(observation));
+  const byId = new Map(observations.map((o) => [o.fact_id, o]));
+  const resolved = new Set<AttributionBlock>();
+  const collect = (o: Observation, seen: Set<string>): void => {
+    for (const id of o.derivation_input_fact_ids ?? []) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const input = byId.get(id);
+      if (input) {
+        if (input.class === 'DERIVED_OBSERVATION') collect(input, seen);
+        else resolved.add(blockOf(input));
+      } else if (chainFactIds.has(id)) {
+        resolved.add('solana_rpc');
+      }
+    }
+  };
+  collect(observation, new Set());
+  const block = BLOCK_PRIORITY.find((b) => resolved.has(b)) ?? 'coingecko_market';
+  return attributionFor(manifest, block);
 }

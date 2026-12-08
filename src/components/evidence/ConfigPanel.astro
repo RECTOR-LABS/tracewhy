@@ -1,0 +1,50 @@
+---
+/* Config panel (SPEC-FE §4.0, judge-path step 1): the pre-registered run
+ * target as the judge reads it — coin identity, pool, schedule, profile and
+ * the `config_hash` that chains the run to its immutable config. Identity
+ * fields come from the manifest's `identity_resolution`; the schedule from
+ * the frozen target registry for the run's profile; nothing is fetched.
+ * Zero-JS register. */
+
+interface ConfigPanelData {
+  coinId: string;
+  mint: string;
+  network: string;
+  pool: string;
+  dexFamily: string;
+  schedule: string;
+  profile: string;
+  configHash: string;
+}
+
+interface Props {
+  config: ConfigPanelData;
+}
+
+const { config } = Astro.props;
+const hashShort = config.configHash.slice(0, 8);
+---
+
+<section class="rounded-lg border border-border-subtle bg-bg-subtle px-4 py-3" data-testid="config-panel">
+  <h2 class="text-xs font-semibold text-content-subtle">Run configuration</h2>
+  <dl class="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-2xs">
+    <dt class="font-mono text-content-muted">coin</dt>
+    <dd class="font-mono text-content-default" data-testid="config-coin">{config.coinId}</dd>
+    <dt class="font-mono text-content-muted">mint</dt>
+    <dd class="break-all font-mono text-content-default" data-testid="config-mint">{config.mint}</dd>
+    <dt class="font-mono text-content-muted">network</dt>
+    <dd class="font-mono text-content-default">{config.network}</dd>
+    <dt class="font-mono text-content-muted">pool</dt>
+    <dd class="break-all font-mono text-content-default" data-testid="config-pool">{config.pool}</dd>
+    <dt class="font-mono text-content-muted">dex</dt>
+    <dd class="font-mono text-content-default">{config.dexFamily}</dd>
+    <dt class="font-mono text-content-muted">schedule</dt>
+    <dd class="font-mono text-content-default" data-testid="config-schedule">{config.schedule}</dd>
+    <dt class="font-mono text-content-muted">profile</dt>
+    <dd class="font-mono text-content-default" data-testid="config-profile">{config.profile}</dd>
+    <dt class="font-mono text-content-muted">config_hash</dt>
+    <dd class="font-mono text-content-default">
+      <span title={config.configHash} class="cursor-help">{hashShort}</span>
+    </dd>
+  </dl>
+</section>

@@ -1,0 +1,50 @@
+---
+/* Print permalink (Task 53; SPEC-FE §7): `GET /runs/{run_id}/print`. The same
+ * DOM as the run permalink, restyled by the print stylesheet — note zone
+ * targeted, banners collapsed to labeled text lines, footnote-style
+ * citations, hypothesis cards unsplit, attribution strip on the final page.
+ * Same cache classes and 404 contract as the permalink route. */
+import '../../../styles/tokens.css';
+import '../../../styles/print.css';
+import Base from '../../../layouts/Base.astro';
+import RunEvidence from '../../../components/evidence/RunEvidence.astro';
+import { deliveryProjectionFromBytes, loadRunBundle, matchesEtag, servingDb } from '../../../lib/public/load';
+import { ManifestSchema } from '../../../lib/entities';
+import type { EvidenceGraph } from '../../../lib/graph/graph';
+import type { Note } from '../../../lib/entities';
+
+const { runId } = Astro.params;
+if (runId === undefined) return new Response('Bad request', { status: 400 });
+
+const bundle = await loadRunBundle(await servingDb(), runId);
+if (bundle === null) return new Response('Not found', { status: 404 });
+
+const decoder = new TextDecoder();
+const manifest = ManifestSchema.parse(JSON.parse(decoder.decode(bundle.manifest)));
+const graph = JSON.parse(decoder.decode(bundle.graph)) as EvidenceGraph;
+const note = JSON.parse(decoder.decode(bundle.note)) as Note;
+const delivery = deliveryProjectionFromBytes(runId, bundle.delivery);
+const sparklineSvg = bundle.sparkline === null ? null : decoder.decode(bundle.sparkline);
+
+const etag = `"print-${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}"`;
+Astro.response.headers.set('cache-control', 'no-cache');
+Astro.response.headers.set('etag', etag);
+if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {
+  return new Response(null, { status: 304 });
+}
+
+const title = `${runId} (print) — ${manifest.sufficiency_verdict}`;
+---
+
+<Base title={title}>
+  <main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-8" data-testid="run-print" data-run-id={runId}>
+    <RunEvidence
+      run={bundle.run}
+      manifest={manifest}
+      graph={graph}
+      note={note}
+      delivery={delivery}
+      sparklineSvg={sparklineSvg}
+    />
+  </main>
+</Base>
