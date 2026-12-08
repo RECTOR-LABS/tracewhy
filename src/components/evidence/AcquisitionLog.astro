@@ -22,6 +22,7 @@ const groupRows = GROUPS.map((group) => {
 });
 const passChip = 'inline-flex items-center rounded-full border border-success-emphasis-bg bg-success-soft-bg px-2 py-0.5 font-mono text-2xs text-success-default-content';
 const failChip = 'inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 font-mono text-2xs text-error-default-content';
+const DASH = '—';
 ---
 
 <section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="acquisition-log">
@@ -37,7 +38,7 @@ const failChip = 'inline-flex items-center rounded-full border border-error-emph
               {a.data_as_of ?? 'data_as_of unavailable'}
             </td>
             <td class="px-2 py-2 font-mono text-2xs tabular-nums text-content-subtle">
-              {a.http_status ?? '—'} · attempts {a.attempts}
+              {a.http_status ?? DASH} · attempts {a.attempts}
             </td>
             <td class="px-4 py-2 text-right">
               {a.missing_reason && (

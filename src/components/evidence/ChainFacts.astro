@@ -48,7 +48,7 @@ const { facts, attribution } = Astro.props;
             {Object.entries(f.decoded_fields).map(([key, value]) => (
               <>
                 <dt class="font-mono text-content-subtle">{key}</dt>
-                <dd class="font-mono tabular-nums text-content-emphasis" data-fact-id={`${f.chain_fact_id}:field:${key}`}>
+                <dd class="font-mono tabular-nums text-content-emphasis" data-fact-id={f.chain_fact_id}>
                   {String(value)}
                 </dd>
               </>

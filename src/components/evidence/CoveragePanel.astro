@@ -2,7 +2,7 @@
 /* Coverage panel (SPEC-FE §4): candle coverage status for the classified
  * move plus trade coverage state, with allowed hypotheses as chips and, when
  * trades were truncated, the forbidden hypotheses named. Zero-JS register. */
-import type { MoveInterval, TradeCoverage } from '../../lib/entities';
+import { HypothesisType, type MoveInterval, type TradeCoverage } from '../../lib/entities';
 
 interface Props {
   move: MoveInterval;
@@ -10,20 +10,14 @@ interface Props {
 }
 
 const { move, coverage } = Astro.props;
-const HYPOTHESES = [
-  'TOKEN_SPECIFIC_REPORT',
-  'CATEGORY_CONTEXT',
-  'BROAD_MARKET_CONTEXT',
-  'POOL_ACTIVITY_CONTEXT',
-  'LIQUIDITY_CONTEXT',
-  'ANOMALOUS_TRADE_CONTEXT',
-  'ATTENTION_CONTEXT',
-  'UNKNOWN',
-] as const;
+const HYPOTHESES = HypothesisType.options;
 const forbidden = coverage.truncated
   ? HYPOTHESES.filter((h) => !coverage.allowed_hypotheses.includes(h))
   : [];
-const truncated = coverage.truncated || coverage.coverage_state === 'TRUNCATED';
+// Tone honesty: any state short of FULL forbids hypotheses outside FULL in the
+// data layer; QUIET_BASELINE is an expected quiet state, not a defect.
+const WARNING_STATES = ['TRUNCATED', 'START_NOT_COVERED', 'END_NOT_COVERED', 'NO_TRADES_OBSERVED'];
+const warning = WARNING_STATES.includes(coverage.coverage_state);
 ---
 
 <section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="coverage-panel">
@@ -35,7 +29,7 @@ const truncated = coverage.truncated || coverage.coverage_state === 'TRUNCATED';
         <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle">
           {move.candle_coverage_status}
         </span>
-        <span class="font-mono text-2xs tabular-nums text-content-subtle" data-fact-id="move:candle_count">
+        <span class="font-mono text-2xs tabular-nums text-content-subtle">
           {move.candle_count} candles
         </span>
       </dd>
@@ -46,14 +40,16 @@ const truncated = coverage.truncated || coverage.coverage_state === 'TRUNCATED';
         <span
           class:list={[
             'inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-2xs',
-            truncated
+            warning
               ? 'border-warning-emphasis-bg bg-warning-soft-bg text-warning-default-content'
-              : 'border-success-emphasis-bg bg-success-soft-bg text-success-default-content',
+              : coverage.coverage_state === 'QUIET_BASELINE'
+                ? 'border-border-default bg-info-soft-bg text-content-subtle'
+                : 'border-success-emphasis-bg bg-success-soft-bg text-success-default-content',
           ]}
         >
           {coverage.coverage_state}
         </span>
-        <span class="font-mono text-2xs tabular-nums text-content-subtle" data-fact-id="coverage:returned_rows">
+        <span class="font-mono text-2xs tabular-nums text-content-subtle">
           {coverage.returned_rows} trades
         </span>
       </dd>

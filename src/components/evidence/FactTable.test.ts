@@ -91,11 +91,29 @@ describe('FactTable — byte-exact numeric rendering', () => {
       derivation_formula: '(now - prior) / prior * 100',
       derivation_input_fact_ids: ['F-002'],
     }),
+    obs({
+      fact_id: 'pool:reserve_ratio',
+      class: 'DERIVED_OBSERVATION',
+      subject: 'pool reserve ratio',
+      value: '1.2345',
+      unit: '',
+      derivation_formula: 'base / quote',
+      derivation_input_fact_ids: ['chain_pool_account', 'chain_reserve_base', 'chain_reserve_quote'],
+    }),
+    obs({
+      fact_id: 'pool:reserve_ratio_change_pct',
+      class: 'DERIVED_OBSERVATION',
+      subject: 'pool reserve ratio change',
+      value: '0.8',
+      unit: '%',
+      derivation_formula: '(now - prior) / prior * 100',
+      derivation_input_fact_ids: ['pool:reserve_ratio'],
+    }),
   ];
 
   it('every rendered numeric carries a data-fact-id from the graph and equals it byte-for-byte', async () => {
     const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
-    const ids = [...html.matchAll(/data-fact-id="([^"]+)"/g)].map((m) => m[1]);
+    const ids = [...html.matchAll(/data-fact-id="([^"]+)"/g)].map((m) => m[1]!);
     const graphIds = new Set(observations.map((o) => o.fact_id));
     // Reverse direction: every id the component emits exists in the input graph.
     for (const id of ids) expect(graphIds.has(id)).toBe(true);
@@ -151,6 +169,12 @@ describe('FactTable — byte-exact numeric rendering', () => {
     expect(rows[4]).toContain(ATTRIBUTION.solana_rpc);
     expect(rows[4]).not.toContain(ATTRIBUTION.coingecko_market);
     expect(rows[5]).toContain(ATTRIBUTION.geckoterminal);
+    // Chain-cited derived rows are RPC facts, not CoinGecko facts (FR-24).
+    expect(rows[6]).toContain(ATTRIBUTION.solana_rpc);
+    expect(rows[6]).not.toContain(ATTRIBUTION.coingecko_market);
+    // Transitive: change-pct cites the DERIVED ratio row, which is chain-cited.
+    expect(rows[7]).toContain(ATTRIBUTION.solana_rpc);
+    expect(rows[7]).not.toContain(ATTRIBUTION.coingecko_market);
   });
 
   it('numbers render in tabular-nums mono (register trait)', async () => {

@@ -15,17 +15,48 @@ interface Props {
 
 const { observations, attribution } = Astro.props;
 
-/** FR-24 block mapping: which attribution string stands beside this row. */
+/**
+ * FR-24 block mapping: which attribution string stands beside this row.
+ * POOL/TRADE rows are GeckoTerminal facts; CHAIN rows are direct RPC reads.
+ * Derived rows resolve TRANSITIVELY through derivation_input_fact_ids (seen-
+ * set cycle guard): inputs that cite chain facts (not rendered observations,
+ * e.g. the chain_* fact ids of the pool reserve ratio) resolve to the RPC
+ * block; otherwise strongest provenance wins (chain > pool > market).
+ * INTERIM: Task 52's data layer (which sees chainFacts) is the long-term home
+ * for this resolution and supersedes it consciously.
+ */
+const BLOCK_PRIORITY = ['solana_rpc', 'geckoterminal', 'coingecko_market'] as const;
+type Block = (typeof BLOCK_PRIORITY)[number];
+
+const blockOf = (o: Observation): Block => {
+  if (o.class === 'CHAIN_OBSERVATION') return 'solana_rpc';
+  if (o.class === 'POOL_OBSERVATION' || o.class === 'TRADE_OBSERVATION') return 'geckoterminal';
+  return 'coingecko_market';
+};
+
 const attributionFor = (o: Observation): string => {
-  if (o.class === 'POOL_OBSERVATION' || o.class === 'TRADE_OBSERVATION') return attribution.geckoterminal;
-  if (o.class === 'CHAIN_OBSERVATION') return attribution.solana_rpc;
-  // Derived rows follow their input facts' block when those facts are rendered
-  // here; otherwise they default to the CoinGecko-market block.
+  if (o.class !== 'DERIVED_OBSERVATION') return attribution[blockOf(o)];
   const byId = new Map(observations.map((x) => [x.fact_id, x]));
-  const inputs = (o.derivation_input_fact_ids ?? []).map((id) => byId.get(id));
-  if (inputs.some((x) => x && (x.class === 'POOL_OBSERVATION' || x.class === 'TRADE_OBSERVATION')))
-    return attribution.geckoterminal;
-  return attribution.coingecko_market;
+  const resolved = new Set<Block>();
+  const walk = (id: string, seen: Set<string>): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const input = byId.get(id);
+    if (input) {
+      if (input.class === 'DERIVED_OBSERVATION') {
+        for (const nested of input.derivation_input_fact_ids ?? []) walk(nested, seen);
+      } else {
+        resolved.add(blockOf(input));
+      }
+      return;
+    }
+    // Unresolvable input: chain fact ids cite ChainEvidence records rendered
+    // by ChainFacts, not observations — they belong to the RPC block.
+    if (id.startsWith('chain')) resolved.add('solana_rpc');
+  };
+  for (const id of o.derivation_input_fact_ids ?? []) walk(id, new Set());
+  const block = BLOCK_PRIORITY.find((b) => resolved.has(b)) ?? 'coingecko_market';
+  return attribution[block];
 };
 
 const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
