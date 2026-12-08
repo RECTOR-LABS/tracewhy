@@ -209,6 +209,48 @@ describe('§5 matrix through real routes (Task 55)', () => {
     expect(noteZone).toContain('no configured move was found in closed candles');
   });
 
+  it('a FAILED delivery on a healthy run never corrupts verdict, lifecycle or note body', async () => {
+    // RUN_MOVE is SUCCEEDED with no terminal failure: flipping only its
+    // delivery projection to FAILED must leave every run-level surface
+    // byte-identical — the failure lives in the delivery row alone.
+    const before = await body(`/runs/${RUN_MOVE}/`);
+    const noteBefore = before.slice(before.indexOf('data-testid="note-body"'), before.indexOf('data-testid="fact-table"'));
+    expect(before).toContain(`<title>${RUN_MOVE} — CONTEXT_SUFFICIENT</title>`);
+    expect(before).not.toContain('data-testid="status-panel"');
+    const db = await openDb({ url: harnessDbUrl() });
+    try {
+      const failed = task55Delivery(RUN_MOVE, 'FAILED', 'TELEGRAM_HTTP_502');
+      await db.execute({
+        sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+        args: [failed, rawHash(failed), RUN_MOVE, 'delivery'],
+      });
+      try {
+        const after = await body(`/runs/${RUN_MOVE}/`);
+        expect(after).toContain(`<title>${RUN_MOVE} — CONTEXT_SUFFICIENT</title>`);
+        expect(after).not.toContain('data-testid="status-panel"'); // no run lifecycle corruption
+        const noteAfter = after.slice(
+          after.indexOf('data-testid="note-body"'),
+          after.indexOf('data-testid="fact-table"'),
+        );
+        expect(noteAfter).toBe(noteBefore); // the note body is byte-identical
+        const row = after.slice(
+          after.indexOf('data-testid="delivery-row"'),
+          after.indexOf('data-testid="provenance-footer"'),
+        );
+        expect(row).toContain('data-delivery-status="FAILED"');
+        expect(row).not.toMatch(/because|caused by|due to/i);
+      } finally {
+        const sent = task55Delivery(RUN_MOVE, 'SENT', null);
+        await db.execute({
+          sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+          args: [sent, rawHash(sent), RUN_MOVE, 'delivery'],
+        });
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
   it('a failed quiet run terminates its timeline strip with FAILED — quiet never hides a terminal failure', async () => {
     const html = await body(`/runs/${RUN_FAILED_QUIET}/`);
     expect(html).toContain('data-token="FAILED"');

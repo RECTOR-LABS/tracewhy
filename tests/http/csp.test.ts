@@ -41,6 +41,25 @@ const TRANSACTION_SHAPES = [
   /import\s*\{[^}]*\bKeypair\b[^}]*\}\s*from/,
 ] as const;
 
+// §18 covers string-literal JSON-RPC dispatch too — this codebase calls the
+// RPC via quoted method names (e.g. 'getAccountInfo' in
+// src/lib/solana/verifier.ts), so a transaction-capable method could appear
+// as a bare token, not a call shape.
+const TRANSACTION_TOKENS = ['sendTransaction', 'requestAirdrop', 'Keypair'] as const;
+
+/**
+ * Strips block and line comments so prose like the §18 statement in
+ * src/lib/solana/verifier.ts ("no `requestAirdrop`, no `sendTransaction`")
+ * does not false-positive the bare-token scan. `//` guarded against `:` so
+ * `https://` URLs survive; a string literal swallowed by the line-comment
+ * strip could only hide a token inside *another* string, never a live call.
+ */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
+}
+
 // Own fixture (id prefix 0c…, older than every other suite): the suite must
 // stay green however the http project orders test files.
 const RUN_CSP = '0c000000-0000-4000-8000-0000000000a1';
@@ -85,11 +104,15 @@ describe('emitted client assets (Task 55)', () => {
     }
   });
 
-  it('contains no transaction-capable shape in any emitted asset (§18)', async () => {
+  it('contains no transaction-capable shape or token in any emitted asset (§18)', async () => {
     for (const path of await emittedAssets()) {
       const source = await readFile(path, 'utf8');
       for (const shape of TRANSACTION_SHAPES) {
         expect(source, `${path} matches ${String(shape)}`).not.toMatch(shape);
+      }
+      // Minified bundles carry no comments: bare tokens are live references.
+      for (const token of TRANSACTION_TOKENS) {
+        expect(source, `${path} contains ${token}`).not.toContain(token);
       }
     }
   });
@@ -115,9 +138,14 @@ describe('§18 no-transaction-capable-method scan over src/', () => {
     await walk(join(ROOT, 'src'));
     expect(files.length).toBeGreaterThan(0);
     for (const path of files) {
-      const source = await readFile(path, 'utf8');
+      const code = stripComments(await readFile(path, 'utf8'));
       for (const shape of TRANSACTION_SHAPES) {
-        expect(source, `${path} matches ${String(shape)}`).not.toMatch(shape);
+        expect(code, `${path} matches ${String(shape)}`).not.toMatch(shape);
+      }
+      // Comment-stripped bare tokens: string-literal JSON-RPC method names
+      // count as transaction-capable (verifier.ts dispatches this way).
+      for (const token of TRANSACTION_TOKENS) {
+        expect(code, `${path} contains ${token}`).not.toContain(token);
       }
     }
   });
@@ -164,6 +192,9 @@ describe('island CSP register', () => {
       const segments = directives(csp!);
       const scriptSrc = segments.filter((segment) => segment.startsWith('script-src'));
       expect(scriptSrc).toHaveLength(1);
+      // The brief's island register: `script-src 'self' <bootstrap-hash>` —
+      // bundled hydration chunks must stay legal alongside the inline hash.
+      expect(scriptSrc[0]).toContain("'self'");
       expect(scriptSrc[0]).toMatch(/'sha256-[A-Za-z0-9+/=]{44}'/);
       const styleSrc = segments.filter((segment) => segment.startsWith('style-src'));
       expect(styleSrc, 'exactly one style-src segment — the middleware replaced, never duplicated').toHaveLength(1);

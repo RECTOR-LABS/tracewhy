@@ -26,7 +26,11 @@ let bundle: Awaited<ReturnType<typeof loadRunBundle>>;
 let bundleUnavailable = false;
 try {
   bundle = await loadRunBundle(await servingDb(), runId);
-} catch {
+} catch (error) {
+  // Logged, never silent: an integrity-check failure (sha256 tamper) or a
+  // serving-DB outage must stay visible in the server logs while the client
+  // gets the designed fail-closed state (AGENTS.md: no silent swallowing).
+  console.error(`tracewhy evidence bundle unavailable for run ${runId}:`, error);
   bundle = null;
   bundleUnavailable = true;
 }
