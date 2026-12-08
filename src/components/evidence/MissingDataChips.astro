@@ -1,0 +1,51 @@
+---
+/* Missing-data chips (SPEC-FE §4, §15 taxonomy): chips strictly from the §15
+ * codes. Optional-context absence renders the fixed sentence; liquidity-prior
+ * unavailable/direction-mismatch statuses arrive as disclosure strings (they
+ * are not §15 chip codes) and render as plain disclosure lines. Zero-JS
+ * register. */
+import type { MissingDataRecord } from '../../lib/entities';
+
+interface Props {
+  /** Required-context records (Sufficiency.missing_required). */
+  missing: MissingDataRecord[];
+  /** Optional-context records (Sufficiency.missing_optional); non-empty renders the fixed absence sentence. */
+  optional?: MissingDataRecord[];
+  /** Authored in the data layer (em-dash ruling); rendered verbatim. */
+  disclosures?: string[];
+}
+
+const { missing, optional = [], disclosures = [] } = Astro.props;
+const OPTIONAL_ABSENCE = 'No contemporaneous source was found in the acquired feeds.';
+// Chips come strictly from the §15 taxonomy — every record is a chip; the
+// optional-context absence additionally renders the fixed sentence below.
+---
+
+<div class="flex flex-wrap items-start gap-2" data-testid="missing-data">
+  {
+    optional.length > 0 && (
+      <p class="text-2xs text-content-subtle" data-testid="optional-absence">
+        {OPTIONAL_ABSENCE}
+      </p>
+    )
+  }
+  {
+    missing.concat(optional).map((m) => (
+      <span
+        class="inline-flex items-center gap-1 rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle"
+        data-testid="missing-chip"
+      >
+        {m.code}
+        <span class="font-sans">{m.subject}</span>
+        {m.detail && <span class="font-sans text-2xs text-content-subtle">{m.detail}</span>}
+      </span>
+    ))
+  }
+  {
+    disclosures.map((d) => (
+      <p class="w-full text-2xs text-content-subtle" data-testid="missing-disclosure">
+        {d}
+      </p>
+    ))
+  }
+</div>

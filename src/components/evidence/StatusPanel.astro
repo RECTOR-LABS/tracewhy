@@ -1,0 +1,66 @@
+---
+/* Status/operational-state panel (SPEC-FE §4.6, SPEC-UIUX §5). For any run
+ * with a hard TerminalFailure this panel states the failure, its §12 phrase,
+ * and that no evidence-based explanatory note exists for this run; it ends
+ * the scroll: no note-shaped prose renders below it. Zero-JS server template. */
+import { STATUS_PHRASES, statusClass } from './status';
+
+interface Props {
+  terminalFailure: string;
+  meaning: string;
+  expected?: string;
+  observed?: string;
+}
+
+const { terminalFailure, meaning, expected, observed } = Astro.props;
+
+const phrase = STATUS_PHRASES[terminalFailure] ?? '';
+const tokenPhrase = `\u2014 ${phrase}`;
+const tone = statusClass('error');
+---
+
+<section
+  role="status"
+  class="rounded-lg border border-error-emphasis-bg bg-error-soft-bg px-4 py-4"
+  data-testid="status-panel"
+  data-terminal-failure={terminalFailure}
+>
+  <p class="flex items-center gap-2">
+    <span class="text-error-default-content"><Fragment set:html={tone.icon} /></span>
+    <span class="font-mono text-sm font-medium text-error-default-content" data-testid="panel-token"
+      >{terminalFailure}</span
+    >
+    <span class="text-xs text-error-muted-content" data-testid="panel-phrase">{tokenPhrase}</span>
+  </p>
+
+  <p class="mt-2 text-sm leading-relaxed text-content-default" data-testid="panel-meaning"
+    >{meaning}</p
+  >
+
+  {
+    (expected || observed) && (
+      <dl class="mt-3 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-2xs">
+        {expected && (
+          <>
+            <dt class="font-mono text-content-muted">expected</dt>
+            <dd class="font-mono text-content-default" data-testid="panel-expected">
+              {expected}
+            </dd>
+          </>
+        )}
+        {observed && (
+          <>
+            <dt class="font-mono text-content-muted">observed</dt>
+            <dd class="font-mono text-content-default" data-testid="panel-observed">
+              {observed}
+            </dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+
+  <p class="mt-3 text-xs text-content-subtle" data-testid="panel-no-note"
+    >No evidence-based explanatory note exists for this run.</p
+  >
+</section>

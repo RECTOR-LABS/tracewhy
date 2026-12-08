@@ -1,0 +1,112 @@
+---
+/* Verdict strip (SPEC-FE §4.1), top of every run view: verdict token, cause
+ * status, as_of timestamp, config-hash short form. On hard failure the strip
+ * names the TerminalFailure and shifts to the operational (non-explanatory)
+ * state. Zero-JS register: server template, no client script. */
+import { STATUS_PHRASES, statusClass, type StatusKind } from './status';
+
+interface Props {
+  verdict: string;
+  causeStatus?: string;
+  asOf: string;
+  configHashShort: string;
+  terminalFailure?: string;
+  /** Optional-context news/insights absence, disclosed per §4.5/§5 — never a cause-status token. */
+  sourcesMissing?: boolean;
+}
+
+const { verdict, causeStatus, asOf, configHashShort, terminalFailure, sourcesMissing } =
+  Astro.props;
+
+let kind: StatusKind;
+let headline: string;
+let headlinePhrase: string | undefined;
+
+if (terminalFailure) {
+  kind = 'error';
+  headline = terminalFailure;
+  headlinePhrase = STATUS_PHRASES[terminalFailure];
+} else if (verdict === 'NOT_EVALUATED') {
+  // SufficiencyVerdict never reaches a completed evaluation; WITHOUT a named
+  // TerminalFailure it still must not read as success (SPEC-BE §6).
+  kind = 'error';
+  headline = verdict;
+} else if (verdict === 'INSUFFICIENT_EVIDENCE') {
+  kind = 'warning';
+  headline = verdict;
+  headlinePhrase = STATUS_PHRASES[verdict];
+} else if (verdict === 'CONTEXT_SUFFICIENT' && causeStatus === 'NO_CONFIGURED_MOVE') {
+  kind = 'neutral';
+  headline = causeStatus;
+  headlinePhrase = STATUS_PHRASES[causeStatus];
+} else if (verdict === 'CONTEXT_SUFFICIENT') {
+  kind = 'success';
+  headline = verdict;
+} else {
+  // Unknown verdict tokens never render as success.
+  kind = 'warning';
+  headline = verdict;
+}
+
+const tone = statusClass(kind);
+const pair = headlinePhrase ? `\u2014 ${headlinePhrase}` : undefined;
+const causePair = `CAUSE_UNKNOWN \u2014 ${STATUS_PHRASES.CAUSE_UNKNOWN}`;
+---
+
+<section
+  class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border-subtle bg-bg-subtle px-4 py-3"
+  data-testid="verdict-strip"
+  data-status-kind={kind}
+>
+  <span
+    class:list={[
+      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium",
+      tone.chip,
+    ]}
+  >
+    <Fragment set:html={tone.icon} />
+    <span data-testid="strip-label">{tone.label}</span>
+  </span>
+
+  <span class="font-mono text-xs text-content-emphasis" data-testid="strip-token">{headline}</span>
+  {
+    headlinePhrase && (
+      <span class="text-2xs text-content-subtle" data-testid="strip-phrase">{pair}</span>
+    )
+  }
+
+  {
+    kind === 'success' && causeStatus === 'CAUSE_UNKNOWN' && (
+      <span
+        class:list={[
+      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium",
+        statusClass('info').chip,
+      ]}
+      >
+        <Fragment set:html={statusClass('info').icon} />
+        <span>{causePair}</span>
+      </span>
+    )
+  }
+
+  {
+    kind === 'success' && sourcesMissing && (
+      <span
+        class:list={[
+      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium",
+        statusClass('info').chip,
+      ]}
+      >
+        <Fragment set:html={statusClass('info').icon} />
+        <span>sources missing (disclosed)</span>
+      </span>
+    )
+  }
+
+  <span class="font-mono text-2xs text-content-muted" data-testid="strip-asof">{asOf}</span>
+  <code
+    class="font-mono text-2xs text-content-subtle"
+    title={`config hash short form ${configHashShort}`}
+    data-testid="strip-config-hash">{configHashShort}</code
+  >
+</section>

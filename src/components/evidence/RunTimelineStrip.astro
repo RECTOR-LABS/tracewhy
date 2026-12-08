@@ -1,0 +1,74 @@
+---
+// Tremor X [v1.0.0] Tracker run strip recipe, re-implemented as hand-rolled
+// Tailwind for the zero-JS register (Apache-2.0 attribution retained).
+/* Run-level timeline strip (SPEC-UIUX §5 "signature moment"): one block per
+ * published run-level state, in dimension order. A failed state terminates
+ * the strip; an all-quiet run renders a full-length gray-blue strip. Tooltip
+ * markup is static and focus-reachable (no client JS). The `states` shape is
+ * the same shape Task 54's island Tracker row consumes. */
+
+interface Props {
+  states: Array<{ dim: string; token: string }>;
+}
+
+const { states } = Astro.props;
+
+const failedAt = states.findIndex((s) => s.token === 'FAILED');
+const visible = failedAt >= 0 ? states.slice(0, failedAt + 1) : states;
+const terminated = failedAt >= 0;
+const quiet = visible.every((s) => s.token === 'QUIET');
+
+const TOKEN_LABEL: Record<string, string> = {
+  SUCCEEDED: 'succeeded',
+  RUNNING: 'running',
+  QUIET: 'quiet, nothing configured moved',
+  FAILED: 'failed',
+};
+
+const TOKEN_BG: Record<string, string> = {
+  SUCCEEDED: 'bg-success-emphasis-bg',
+  RUNNING: 'bg-info-emphasis-bg',
+  QUIET: 'bg-info-muted-bg',
+  FAILED: 'bg-error-strong-bg',
+};
+---
+
+<div
+  class="flex items-center gap-2"
+  data-testid="run-timeline-strip"
+  data-terminated={terminated ? 'true' : 'false'}
+  data-quiet={quiet ? 'true' : 'false'}
+>
+  {
+    visible.map((state, i) => {
+      const label = TOKEN_LABEL[state.token] ?? state.token;
+      return (
+        <div class="group relative flex-1" data-testid="timeline-block" data-dim={state.dim} data-token={state.token}>
+          <span
+            tabindex="0"
+            role="img"
+            aria-label={`${state.dim}: ${label}`}
+            class:list={[
+              'block h-1.5 rounded-full outline-none ring-offset-2 ring-offset-bg-default focus-visible:ring-2 focus-visible:ring-border-emphasis',
+              TOKEN_BG[state.token] ?? 'bg-bg-emphasis',
+              terminated && i === visible.length - 1 ? 'w-full' : '',
+            ]}
+          />
+          <span
+            class="pointer-events-none absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border-default bg-bg-emphasis px-2 py-1 text-2xs text-content-default opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+            role="tooltip"
+          >
+            {state.dim}: {label}
+          </span>
+        </div>
+      );
+    })
+  }
+  {
+    terminated && (
+      <span class="font-mono text-2xs text-error-default-content" data-testid="timeline-terminated">
+        terminated
+      </span>
+    )
+  }
+</div>

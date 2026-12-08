@@ -10,6 +10,16 @@
 
 @import 'tailwindcss';
 
+/* Radix state animations for the island register (Task 54): shadcn
+ * new-york-v4 utilities (animate-in, fade-in, slide-in-from-*, accordion
+ * collapses and the shadcn accordion keyframes (shipped by tw-animate-css
+ * itself, driven by --radix-accordion-content-height)) resolve; the
+ * permalink register is
+ * unaffected — it imports this file too but never uses animation classes.
+ * The accordion keyframes are the shadcn theme contract, driven by the
+ * Radix --radix-accordion-content-height variable. */
+@import 'tw-animate-css';
+
 :root {
   /* Surface tiers */
   --bg-default: oklch(0.145 0 0);
@@ -246,6 +256,11 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--bg-default);
     color: var(--content-default);

@@ -35,3 +35,27 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # Task 55: browser-level accessibility + CSP-hydration matrix (Playwright
+  # chromium). Builds the standalone Node server and runs tests/a11y against
+  # it — the same build+preview flow the HTTP harness uses locally.
+  browser-a11y:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright chromium
+        run: pnpm exec playwright install chromium --with-deps
+
+      - name: Browser accessibility + CSP matrix
+        run: pnpm exec playwright test

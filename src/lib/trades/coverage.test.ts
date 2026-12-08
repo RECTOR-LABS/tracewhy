@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { TradeCoverageSchema } from '../entities';
+import { TradeCoverageSchema, type TradeCoverage } from '../entities';
 import { assessTradeCoverage, partitionAnomalous } from './coverage';
+
 import type { TradePage, TradeRow } from './coverage';
 
 const MOVE_START_MS = Date.parse('2026-12-05T00:00:00Z');
@@ -111,6 +112,29 @@ describe('assessTradeCoverage', () => {
 
     expect(coverage.coverage_state).toBe('START_NOT_COVERED');
     expect(coverage.allowed_hypotheses).toEqual([]);
+  });
+
+  it('any coverage state short of FULL forbids all hypotheses (data-layer rule)', () => {
+    const states: TradeCoverage[] = [
+      // START_NOT_COVERED
+      assessTradeCoverage([page([row('tx-0', MOVE_START_MS + 30_000), row('tx-1', MOVE_END_MS + 60_000)])], WINDOW, 'MOVE'),
+      // END_NOT_COVERED
+      assessTradeCoverage([page([row('tx-0', MOVE_START_MS - 60_000), row('tx-1', MOVE_END_MS - 30_000)])], WINDOW, 'MOVE'),
+      // TRUNCATED (window span otherwise covered)
+      assessTradeCoverage(
+        [page([row('tx-0', MOVE_START_MS), row('tx-1', MOVE_END_MS)]), page([], 'cursor-2')],
+        WINDOW,
+        'MOVE',
+      ),
+      // NO_TRADES_OBSERVED
+      assessTradeCoverage([page([])], WINDOW, 'MOVE'),
+      // QUIET_BASELINE
+      assessTradeCoverage([page([row('tx-0', MOVE_START_MS), row('tx-1', MOVE_END_MS)])], WINDOW, 'QUIET'),
+    ];
+    for (const coverage of states) {
+      expect(coverage.coverage_state).not.toBe('FULL');
+      expect(coverage.allowed_hypotheses).toEqual([]);
+    }
   });
 
   it('rows with null timestamps carry no span evidence', () => {

@@ -52,6 +52,7 @@ const RUN_COLUMNS = [
   'profile',
   'replay_of_run_id',
   'stage',
+  'stage_timestamps',
   'lifecycle',
   'terminal_failure',
   'retry_disposition',
@@ -81,6 +82,11 @@ function runFromRow(row: Record<string, unknown>): Run {
     replay_of_run_id: row.replay_of_run_id === null ? undefined : String(row.replay_of_run_id),
     stage: String(row.stage),
     lifecycle: String(row.lifecycle),
+    // Stored as canonical JSON text; null for runs that never entered a stage.
+    stage_timestamps:
+      row.stage_timestamps === null
+        ? undefined
+        : (JSON.parse(String(row.stage_timestamps)) as Partial<Record<string, string>>),
     terminal_failure: row.terminal_failure === null ? undefined : String(row.terminal_failure),
     retry_disposition: row.retry_disposition === null ? undefined : String(row.retry_disposition),
     narration_status: row.narration_status === null ? undefined : String(row.narration_status),

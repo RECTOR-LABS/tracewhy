@@ -1,0 +1,81 @@
+---
+/* Attribution reference (Task 53; FR-24): a zero-JS static page documenting
+ * how TraceWhy attributes third-party data — the exact FR-24 strings, official
+ * unmodified brand marks, and the placement rules every run view follows. The
+ * live attribution strings on run views are server-injected from each run's
+ * manifest; this page documents the rule, it never substitutes for them. */
+import '../../styles/tokens.css';
+import Base from '../../layouts/Base.astro';
+
+/* The two published third-party marks, byte-exact from public/brand. */
+const MARKS = [
+  {
+    name: 'CoinGecko',
+    src: '/brand/third-party/coingecko-mark.svg',
+    rule: 'Beside market, news and insights data acquired from CoinGecko.',
+    string: 'Data powered by CoinGecko API',
+  },
+  {
+    name: 'GeckoTerminal',
+    src: '/brand/third-party/geckoterminal-mark.svg',
+    rule: 'Beside onchain pool and token data acquired from GeckoTerminal.',
+    string: 'On-chain data provided by GeckoTerminal',
+  },
+];
+---
+
+<Base title="Attribution: TraceWhy">
+  <main class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8" data-testid="attribution-docs">
+    <p class="font-mono text-2xs text-content-muted">docs</p>
+    <h1 class="font-display text-2xl font-bold text-content-emphasis">Attribution reference</h1>
+    <p class="text-sm leading-relaxed text-content-default">
+      Every run view carries its attribution strings server-injected from that
+      run’s published manifest: the single source of truth. The front end never
+      authors attribution copy. This page documents the placement rules those
+      strings follow.
+    </p>
+
+    <section class="flex flex-col gap-4" data-testid="attribution-marks">
+      <h2 class="text-xs font-semibold text-content-subtle">Official brand assets</h2>
+      {
+        MARKS.map((mark) => (
+          <article class="rounded-lg border border-border-default bg-bg-emphasis p-4" data-testid="attribution-mark">
+            <div class="flex items-center gap-3">
+              <img src={mark.src} alt={`${mark.name} official mark`} width="24" height="24" />
+              <h3 class="font-mono text-sm font-medium text-content-emphasis">{mark.name}</h3>
+            </div>
+            <p class="mt-2 text-sm text-content-default">
+              Placement: <span class="text-content-emphasis">{mark.string}</span>
+            </p>
+            <p class="mt-1 text-xs text-content-subtle">{mark.rule}</p>
+            <p class="mt-1 text-2xs text-content-subtle">
+              The mark is the official unmodified asset, served from
+              <code class="font-mono">{mark.src}</code> at its prescribed size: never recolored, cropped or combined.
+            </p>
+          </article>
+        ))
+      }
+    </section>
+
+    <section class="rounded-lg border border-border-default bg-bg-emphasis p-4" data-testid="attribution-rpc">
+      <h2 class="text-xs font-semibold text-content-subtle">Independent Solana RPC evidence</h2>
+      <p class="mt-2 text-sm text-content-default">
+        Onchain figures read directly from Solana RPC are labeled separately from
+        market-data sources, with the RPC provider and the finalized-commitment
+        context slot recorded beside the facts they cover. RPC facts are never
+        attributed to CoinGecko or GeckoTerminal, and no attribution ever implies
+        partnership or endorsement.
+      </p>
+    </section>
+
+    <section class="rounded-lg border border-border-default bg-bg-emphasis p-4" data-testid="attribution-rules">
+      <h2 class="text-xs font-semibold text-content-subtle">Placement rules (FR-24)</h2>
+      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-content-default">
+        <li>The exact source string renders beside the data block it covers, never grouped misleadingly.</li>
+        <li>Brand marks render at their official, unmodified form and prescribed size.</li>
+        <li>Independent RPC reads carry their own label, provider and context slot.</li>
+        <li>No placement, wording or mark implies partnership or endorsement.</li>
+      </ul>
+    </section>
+  </main>
+</Base>

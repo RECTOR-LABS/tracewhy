@@ -1,0 +1,206 @@
+---
+/* Provenance footer (Task 52; SPEC-FE §4.9): the citation target for external
+ * permalinks. Renders the run/manifest/graph/note hashes and config hash as
+ * 8-char short forms
+ * with the full hash in `title` and copyable in a mono <code>, the optional
+ * sentence-plan hash and validation report link, model + prompt versions
+ * (FALLBACK verbatim), config hash, publication timestamp and the hash chain
+ * (previous_publication_hash, supersedes — omitted on first publication), and
+ * the full attribution strip. Attribution strings come only from the manifest
+ * via attributionFor (FR-24 single source of truth); brand marks are the
+ * official unmodified CoinGecko/GeckoTerminal assets served same-origin.
+ * Zero-JS register: server template, no client script, no emoji. */
+import { attributionFor } from '../../lib/public/attribution';
+import type { Manifest } from '../../lib/entities';
+
+interface Props {
+  manifest: Manifest;
+  /** Sentence-plan hash from the note artifact; omitted when the note is not in scope. */
+  sentencePlanHash?: string;
+  /** Same-origin validation report link; omitted when no report was persisted. */
+  validationReportHref?: string;
+}
+
+const { manifest, sentencePlanHash, validationReportHref } = Astro.props;
+
+const hashes = [
+  {
+    label: 'run hash',
+    short: manifest.run_hash.slice(0, 8),
+    full: manifest.run_hash,
+    shortId: 'pf-run-hash',
+    fullId: 'pf-run-hash-full',
+  },
+  {
+    label: 'manifest hash',
+    short: manifest.stored_keys.manifest.slice(0, 8),
+    full: manifest.stored_keys.manifest,
+    shortId: 'pf-manifest-hash',
+    fullId: 'pf-manifest-hash-full',
+  },
+  {
+    label: 'graph',
+    short: manifest.graph_hash.slice(0, 8),
+    full: manifest.graph_hash,
+    shortId: 'pf-graph-hash',
+    fullId: 'pf-graph-hash-full',
+  },
+  {
+    label: 'note',
+    short: manifest.note_hash.slice(0, 8),
+    full: manifest.note_hash,
+    shortId: 'pf-note-hash',
+    fullId: 'pf-note-hash-full',
+  },
+];
+
+const attributions = [
+  { source: 'coingecko_market' as const, mark: '/brand/third-party/coingecko-mark.svg', alt: 'CoinGecko' },
+  { source: 'geckoterminal' as const, mark: '/brand/third-party/geckoterminal-mark.svg', alt: 'GeckoTerminal' },
+  { source: 'solana_rpc' as const, mark: undefined, alt: undefined },
+];
+
+---
+
+<footer
+  class="mt-8 rounded border border-border-default bg-bg-subtle p-4"
+  data-testid="provenance-footer"
+  aria-label="provenance footer"
+>
+  <h2 class="text-xs font-medium text-content-emphasis">Provenance</h2>
+
+  <dl class="mt-3 space-y-2">
+    {
+      hashes.map((h) => (
+        <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+          <dt class="text-2xs text-content-subtle">{h.label}</dt>
+          <dd class="min-w-0">
+            <code
+              class="font-mono text-2xs text-content-subtle"
+              title={'full hash ' + h.full}
+              data-testid={h.shortId}>{h.short}</code>
+            <code
+              class="block break-all font-mono text-2xs text-content-muted select-all"
+              data-testid={h.fullId}>{h.full}</code>
+          </dd>
+        </div>
+      ))
+    }
+    {
+      sentencePlanHash && (
+        <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+          <dt class="text-2xs text-content-subtle">sentence-plan hash</dt>
+          <dd class="min-w-0">
+            <code
+              class="font-mono text-2xs text-content-subtle"
+              title={'full hash ' + sentencePlanHash}
+              data-testid="pf-sentence-plan-hash">{sentencePlanHash?.slice(0, 8)}</code>
+            <code
+              class="block break-all font-mono text-2xs text-content-muted select-all"
+              data-testid="pf-sentence-plan-hash-full">{sentencePlanHash}</code>
+          </dd>
+        </div>
+      )
+    }
+    <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+      <dt class="text-2xs text-content-subtle">config hash</dt>
+      <dd class="min-w-0">
+        <code
+          class="font-mono text-2xs text-content-subtle"
+          title={'full hash ' + manifest.config_hash}
+          data-testid="pf-config-hash">{manifest.config_hash.slice(0, 8)}</code>
+        <code
+          class="block break-all font-mono text-2xs text-content-muted select-all"
+          data-testid="pf-config-hash-full">{manifest.config_hash}</code>
+      </dd>
+    </div>
+    <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+      <dt class="text-2xs text-content-subtle">model / prompt</dt>
+      <dd>
+        <span class="font-mono text-2xs text-content-muted" data-testid="pf-model-version">
+          {manifest.model_version}
+        </span>
+        <span class="text-2xs text-content-subtle"> / </span>
+        <span class="font-mono text-2xs text-content-muted" data-testid="pf-prompt-version">
+          {manifest.prompt_version}
+        </span>
+      </dd>
+    </div>
+    <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+      <dt class="text-2xs text-content-subtle">published at</dt>
+      <dd>
+        <time
+          class="font-mono text-2xs tabular-nums text-content-muted"
+          datetime={manifest.published_at}
+          data-testid="pf-published-at"
+        >
+          {manifest.published_at}
+        </time>
+      </dd>
+    </div>
+    {
+      manifest.previous_publication_hash && (
+        <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+          <dt class="text-2xs text-content-subtle">previous publication</dt>
+          <dd class="min-w-0" data-testid="pf-previous-publication">
+            <code
+              class="font-mono text-2xs text-content-subtle"
+              title={'full hash ' + manifest.previous_publication_hash}
+              data-testid="pf-previous-publication-hash"
+            >
+              {manifest.previous_publication_hash?.slice(0, 8)}
+            </code>
+            <code
+              class="block break-all font-mono text-2xs text-content-muted select-all"
+              data-testid="pf-previous-publication-hash-full">{manifest.previous_publication_hash}</code>
+          </dd>
+        </div>
+      )
+    }
+    {
+      manifest.supersedes && (
+        <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
+          <dt class="text-2xs text-content-subtle">supersedes</dt>
+          <dd>
+            <span class="font-mono text-2xs text-content-muted" data-testid="pf-supersedes">
+              {manifest.supersedes}
+            </span>
+          </dd>
+        </div>
+      )
+    }
+  </dl>
+
+  {
+    validationReportHref && (
+      <p class="mt-3 text-2xs">
+        <a class="text-content-emphasis underline" href={validationReportHref} data-testid="pf-validation-report">
+          validation report
+        </a>
+      </p>
+    )
+  }
+
+  <section
+    class="mt-4 border-t border-border-default pt-3"
+    data-testid="pf-attribution-strip"
+    aria-label="data attribution"
+  >
+    {
+      attributions.map((a) => (
+        <p class="text-2xs text-content-subtle">
+          {a.mark && (
+            <img
+              src={a.mark}
+              alt={`${a.alt} mark`}
+              width="14"
+              height="14"
+              class="mr-1.5 inline-block align-text-bottom"
+            />
+          )}
+          <span data-testid={'pf-attribution-' + a.source}>{attributionFor(manifest, a.source)}</span>
+        </p>
+      ))
+    }
+  </section>
+</footer>

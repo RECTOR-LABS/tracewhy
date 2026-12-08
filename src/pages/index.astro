@@ -1,0 +1,5 @@
+---
+/* `GET /` — the runs index at `/runs/` is canonical (SPEC-FE §3 island
+ * register); the root redirects there with 302. */
+return Astro.redirect('/runs/', 302);
+---

@@ -1,0 +1,87 @@
+---
+/* Note body (SPEC-FE §4.0, §12.6): the note is the ONLY prose surface on any
+ * run view. Headline (h1) then the plan-order sentences as the first block of
+ * the evidence body; every numeric in a sentence is wrapped with the
+ * `data-fact-id` of the graph fact whose value it renders (hash fidelity,
+ * SPEC-FE §3 rule 3); the unknown line renders exactly when the verdict is
+ * CONTEXT_SUFFICIENT; a failed run's note carries the status sentence alone.
+ * Rendering is escape-then-wrap: text nodes never interpret HTML. Zero-JS. */
+import type { Note } from '../../lib/entities';
+import type { EvidenceGraph } from '../../lib/graph/graph';
+
+interface Props {
+  note: Note;
+  graph: EvidenceGraph;
+}
+
+const { note, graph } = Astro.props;
+
+const escapeHtml = (text: string): string =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+interface FactSpan {
+  start: number;
+  end: number;
+  factId: string;
+}
+
+/**
+ * Wraps every numeric in `text` that equals a cited fact's value with a
+ * `data-fact-id` span resolving to that graph fact. Longest values match
+ * first (so "123.4567" wins over "67"), matches must sit on numeric
+ * boundaries, and overlaps keep the leftmost match.
+ */
+function factSpans(text: string): FactSpan[] {
+  const numeric = graph.observations
+    .filter((o) => /^-?\d/.test(o.value))
+    .map((o) => ({ value: o.value, factId: o.fact_id }))
+    .sort((a, b) => b.value.length - a.value.length);
+  const spans: FactSpan[] = [];
+  for (const { value, factId } of numeric) {
+    // Trailing lookahead blocks decimal continuation too: fact "67" must
+    // never wrap inside "67.5%" (hash fidelity on the only prose surface).
+    const pattern = new RegExp(`(?<![\\d.$%_-])${value.replaceAll('.', '\\.')}(?!\\.?\\d)`, 'g');
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index;
+      if (start === undefined) continue;
+      const end = start + value.length;
+      if (spans.some((span) => start < span.end && span.start < end)) continue;
+      spans.push({ start, end, factId });
+    }
+  }
+  return spans.sort((a, b) => a.start - b.start);
+}
+
+/** Escapes `text` and wraps its fact-value numerics in data-fact-id spans. */
+function renderSentence(text: string): string {
+  const spans = factSpans(text);
+  let out = '';
+  let cursor = 0;
+  for (const span of spans) {
+    out += escapeHtml(text.slice(cursor, span.start));
+    out += `<span data-fact-id="${escapeHtml(span.factId)}">${escapeHtml(text.slice(span.start, span.end))}</span>`;
+    cursor = span.end;
+  }
+  return out + escapeHtml(text.slice(cursor));
+}
+---
+
+<section class="rounded-lg border border-border-default bg-bg-emphasis px-4 py-4" data-testid="note-body">
+  <h1 class="font-display text-xl font-bold leading-snug text-content-emphasis" data-testid="note-headline">
+    <Fragment set:html={renderSentence(note.headline)} />
+  </h1>
+  {
+    note.facts.map((sentence) => (
+      <p class="mt-2 text-sm leading-relaxed text-content-default" data-testid="note-sentence">
+        <Fragment set:html={renderSentence(sentence)} />
+      </p>
+    ))
+  }
+  {
+    note.verdict === 'CONTEXT_SUFFICIENT' && (
+      <p class="mt-3 text-xs text-content-subtle" data-testid="note-unknown">
+        {note.missing_or_unknown_text}
+      </p>
+    )
+  }
+</section>

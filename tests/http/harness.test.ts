@@ -23,8 +23,9 @@ function directives(csp: string): string[] {
 describe('http harness', () => {
   it('serves the island register CSP on /', async () => {
     const response = await fetchPage('/');
-    // No page route exists yet — the 404 error render is an acceptable body.
-    expect([200, 404]).toContain(response.status);
+    // Task 54: `/` redirects to the canonical `/runs/` island page.
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/runs/');
 
     const csp = response.headers.get('content-security-policy');
     expect(csp, 'island responses must carry a content-security-policy header').toBeTruthy();
@@ -37,11 +38,13 @@ describe('http harness', () => {
     expect(styleSegments[0]).toContain("'unsafe-inline'");
     expect(styleSegments[0]).not.toMatch(/'sha\d+-/);
 
-    // Astro's island bootstrap stays hash-pinned on script-src.
+    // The 302 has no rendered page to hash, so the fallback policy pins
+    // script-src 'self' (hydration chunks); a rendered island body carries
+    // the generated hash segments instead (asserted on /runs/ in the
+    // Task 54 preview tests).
     const scriptSegment = segments.find((segment) => segment.startsWith('script-src'));
     expect(scriptSegment).toBeDefined();
     expect(scriptSegment).toContain("'self'");
-    expect(scriptSegment).toMatch(/'sha\d+-/);
 
     expect(segments.some((segment) => segment.startsWith("connect-src 'none'"))).toBe(true);
   });

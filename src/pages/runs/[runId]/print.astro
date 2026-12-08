@@ -1,0 +1,87 @@
+---
+/* Print permalink (Task 53; SPEC-FE §7): `GET /runs/{run_id}/print`. The same
+ * DOM as the run permalink, restyled by the print stylesheet — note zone
+ * targeted, banners collapsed to labeled text lines, footnote-style
+ * citations, hypothesis cards unsplit, attribution strip on the final page.
+ * Same cache classes and 404 contract as the permalink route. */
+import '../../../styles/tokens.css';
+import '../../../styles/print.css';
+import Base from '../../../layouts/Base.astro';
+import RunEvidence from '../../../components/evidence/RunEvidence.astro';
+import { rawHash } from '../../../lib/canonical';
+import { deliveryProjectionFromBytes, loadRunBundle, matchesEtag, servingDb } from '../../../lib/public/load';
+import { ManifestSchema } from '../../../lib/entities';
+import type { EvidenceGraph } from '../../../lib/graph/graph';
+import type { Note } from '../../../lib/entities';
+
+const { runId } = Astro.params;
+if (runId === undefined) return new Response('Bad request', { status: 400 });
+
+// Same fail-closed contract as the permalink route (Task 55): a known run
+// with an incomplete projection renders the designed 503 state, not a 500.
+let bundle: Awaited<ReturnType<typeof loadRunBundle>>;
+let bundleUnavailable = false;
+try {
+  bundle = await loadRunBundle(await servingDb(), runId);
+} catch (error) {
+  // Logged, never silent: an integrity-check failure (sha256 tamper) or a
+  // serving-DB outage must stay visible in the server logs while the client
+  // gets the designed fail-closed state (AGENTS.md: no silent swallowing).
+  console.error(`tracewhy evidence bundle unavailable for run ${runId}:`, error);
+  bundle = null;
+  bundleUnavailable = true;
+}
+if (bundle === null && !bundleUnavailable) return new Response('Not found', { status: 404 });
+
+const decoder = new TextDecoder();
+let manifest: ReturnType<typeof ManifestSchema.parse> | null = null;
+let graph: EvidenceGraph | null = null;
+let note: Note | null = null;
+let delivery: ReturnType<typeof deliveryProjectionFromBytes> | null = null;
+let sparklineSvg: string | null = null;
+
+if (bundleUnavailable) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('cache-control', 'no-cache');
+} else {
+  manifest = ManifestSchema.parse(JSON.parse(decoder.decode(bundle!.manifest)));
+  graph = JSON.parse(decoder.decode(bundle!.graph)) as EvidenceGraph;
+  note = JSON.parse(decoder.decode(bundle!.note)) as Note;
+  delivery = deliveryProjectionFromBytes(runId, bundle!.delivery);
+  sparklineSvg = bundle!.sparkline === null ? null : decoder.decode(bundle!.sparkline);
+
+  const etag = `"print-${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}${rawHash(bundle!.delivery).slice(0, 16)}${rawHash(new TextEncoder().encode(bundle!.run.updated_at)).slice(0, 16)}"`;
+  Astro.response.headers.set('cache-control', 'no-cache');
+  Astro.response.headers.set('etag', etag);
+  if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {
+    return new Response(null, { status: 304, headers: { 'cache-control': 'no-cache', etag } });
+  }
+}
+
+const title = bundleUnavailable
+  ? `${runId} (print) — evidence unavailable`
+  : `${runId} (print) — ${manifest!.sufficiency_verdict}`;
+---
+
+<Base title={title}>
+  {
+    bundleUnavailable ? (
+      <main class="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-8" data-testid="bundle-unavailable">
+        <aside role="note" aria-label="evidence bundle unavailable" class="rounded-lg border border-border-default bg-bg-subtle px-4 py-3 text-sm text-content-default" data-testid="bundle-unavailable-note">
+          The evidence bundle for this run is unavailable. No partial evidence is shown.
+        </aside>
+      </main>
+    ) : (
+      <main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-8" data-testid="run-print" data-run-id={runId}>
+        <RunEvidence
+          run={bundle!.run}
+          manifest={manifest!}
+          graph={graph!}
+          note={note!}
+          delivery={delivery!}
+          sparklineSvg={sparklineSvg!}
+        />
+      </main>
+    )
+  }
+</Base>

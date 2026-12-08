@@ -1,0 +1,82 @@
+---
+/* Delivery status row (SPEC-FE §4.10). Renders strictly from artifacts as
+ * `SENT`/`PENDING`/`FAILED` with the exact human labels; `NOT_SENT` renders
+ * "no push trigger (quiet tick / replay)". Provenance-side only: never
+ * paraphrases the note, never carries causal language. Zero-JS server row. */
+import { statusClass, type StatusKind } from './status';
+
+interface Props {
+  deliveryStatus: string;
+  channel?: string;
+  failureReason?: string;
+}
+
+const { deliveryStatus, channel, failureReason } = Astro.props;
+
+const KIND: Record<string, StatusKind> = {
+  SENT: 'success',
+  PENDING: 'info',
+  FAILED: 'error',
+  NOT_SENT: 'neutral',
+};
+
+const LABEL: Record<string, string> = {
+  SENT: 'sent',
+  PENDING: 'retrying',
+  FAILED: 'failed',
+  NOT_SENT: 'no push trigger (quiet tick / replay)',
+};
+
+const label = LABEL[deliveryStatus] ?? deliveryStatus;
+const tone = statusClass(KIND[deliveryStatus] ?? 'neutral');
+const prefix = deliveryStatus === 'NOT_SENT' ? null : (channel ?? 'TELEGRAM');
+const pair = prefix ? `${prefix} \u2014 ${label}` : null;
+---
+
+<div
+  class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border-subtle bg-bg-subtle px-4 py-2 text-xs"
+  data-testid="delivery-row"
+  data-delivery-status={deliveryStatus}
+>
+  <span class="text-2xs font-medium tracking-wide text-content-muted">Delivery</span>
+
+  {
+    prefix ? (
+      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value">
+        <span class="font-mono text-content-emphasis" data-testid="delivery-pair">{pair}</span>
+        <span
+          class:list={[
+            'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium',
+            tone.chip,
+          ]}
+        >
+          <Fragment set:html={tone.icon} />
+          <span data-testid="delivery-label">{label}</span>
+        </span>
+        <span class="font-mono text-2xs text-content-muted" data-testid="delivery-token"
+          >{deliveryStatus}</span
+        >
+        {deliveryStatus === 'FAILED' && failureReason && (
+          <span class="text-2xs text-content-subtle" data-testid="delivery-failure-reason">
+            {failureReason}
+          </span>
+        )}
+      </span>
+    ) : (
+      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value">
+        <span
+          class:list={[
+            'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium',
+            tone.chip,
+          ]}
+        >
+          <Fragment set:html={tone.icon} />
+          <span data-testid="delivery-label">{label}</span>
+        </span>
+        <span class="font-mono text-2xs text-content-muted" data-testid="delivery-token"
+          >{deliveryStatus}</span
+        >
+      </span>
+    )
+  }
+</div>

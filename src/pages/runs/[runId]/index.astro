@@ -1,0 +1,92 @@
+---
+/* Run permalink (Task 53; SPEC-FE §4/§7, SPEC-UIUX §5): `GET /runs/{run_id}/`.
+ * Three-zone judge view over `loadRunBundle` + the runs row — nothing else is
+ * read. `<title>` = run ID + verdict; exactly one h1 (the note headline, in
+ * NoteBody); zero client JS, zero style elements/attributes (external
+ * stylesheets only). HTML responses carry `no-cache` + a content-derived
+ * ETag. Unknown runs 404. */
+import '../../../styles/tokens.css';
+import Base from '../../../layouts/Base.astro';
+import RunEvidence from '../../../components/evidence/RunEvidence.astro';
+import { rawHash } from '../../../lib/canonical';
+import { deliveryProjectionFromBytes, loadRunBundle, matchesEtag, servingDb } from '../../../lib/public/load';
+import { ManifestSchema } from '../../../lib/entities';
+import type { EvidenceGraph } from '../../../lib/graph/graph';
+import type { Note } from '../../../lib/entities';
+
+const { runId } = Astro.params;
+if (runId === undefined) return new Response('Bad request', { status: 400 });
+
+// A known run whose published projection is missing or fails its integrity
+// check throws inside loadRunBundle (fail closed, never a half bundle).
+// Task 55: that throw renders a designed fail-closed state (503) instead of
+// the bare middleware 500 — the run row exists, so the page must explain the
+// unavailability without leaking or inventing any evidence.
+let bundle: Awaited<ReturnType<typeof loadRunBundle>>;
+let bundleUnavailable = false;
+try {
+  bundle = await loadRunBundle(await servingDb(), runId);
+} catch (error) {
+  // Logged, never silent: an integrity-check failure (sha256 tamper) or a
+  // serving-DB outage must stay visible in the server logs while the client
+  // gets the designed fail-closed state (AGENTS.md: no silent swallowing).
+  console.error(`tracewhy evidence bundle unavailable for run ${runId}:`, error);
+  bundle = null;
+  bundleUnavailable = true;
+}
+if (bundle === null && !bundleUnavailable) return new Response('Not found', { status: 404 });
+
+const decoder = new TextDecoder();
+let manifest: ReturnType<typeof ManifestSchema.parse> | null = null;
+let graph: EvidenceGraph | null = null;
+let note: Note | null = null;
+let delivery: ReturnType<typeof deliveryProjectionFromBytes> | null = null;
+let sparklineSvg: string | null = null;
+let etag: string | null = null;
+
+if (bundleUnavailable) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('cache-control', 'no-cache');
+} else {
+  manifest = ManifestSchema.parse(JSON.parse(decoder.decode(bundle!.manifest)));
+  graph = JSON.parse(decoder.decode(bundle!.graph)) as EvidenceGraph;
+  note = JSON.parse(decoder.decode(bundle!.note)) as Note;
+  delivery = deliveryProjectionFromBytes(runId, bundle!.delivery);
+  sparklineSvg = bundle!.sparkline === null ? null : decoder.decode(bundle!.sparkline);
+
+  // The payload hash covers the immutable bundle AND the mutable delivery
+  // projection the page renders (§17: the index's payload-hash ETag class —
+  // a PENDING→SENT transition must change the etag, never 304 stale).
+  etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}${rawHash(bundle!.delivery).slice(0, 16)}${rawHash(new TextEncoder().encode(bundle!.run.updated_at)).slice(0, 16)}"`;
+  Astro.response.headers.set('cache-control', 'no-cache');
+  Astro.response.headers.set('etag', etag);
+  if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {
+    return new Response(null, { status: 304, headers: { 'cache-control': 'no-cache', etag } });
+  }
+}
+
+const title = bundleUnavailable ? `${runId} — evidence unavailable` : `${runId} — ${manifest!.sufficiency_verdict}`;
+---
+
+<Base title={title}>
+  {
+    bundleUnavailable ? (
+      <main class="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-8" data-testid="bundle-unavailable">
+        <aside role="note" aria-label="evidence bundle unavailable" class="rounded-lg border border-border-default bg-bg-subtle px-4 py-3 text-sm text-content-default" data-testid="bundle-unavailable-note">
+          The evidence bundle for this run is unavailable. No partial evidence is shown.
+        </aside>
+      </main>
+    ) : (
+      <main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-8" data-testid="run-permalink" data-run-id={runId}>
+        <RunEvidence
+          run={bundle!.run}
+          manifest={manifest!}
+          graph={graph!}
+          note={note!}
+          delivery={delivery!}
+          sparklineSvg={sparklineSvg!}
+        />
+      </main>
+    )
+  }
+</Base>
