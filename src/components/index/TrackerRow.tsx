@@ -2,7 +2,8 @@
  * Tracker strip per run — one block per published dimension, HoverCard
  * inverted-chrome tooltips carrying the state name + published token. No
  * per-stage blocks, no per-step score deltas (the §14 amendment is not
- * planned); delta badges render only where a published pair exists. */
+ * planned); there are no delta badges — the index projection publishes no
+ * pair to delta against, only the replay mode framing badge. */
 
 import { Badge } from '../ui/badge';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../ui/hover-card';
@@ -24,18 +25,18 @@ const TOKEN_BG: Record<string, string> = {
 export interface TrackerRowProps {
   runId: string;
   states: TrackerState[];
-  replay: boolean;
+  replayBadge: { label: string } | null;
 }
 
-export function TrackerRow({ runId, states, replay }: TrackerRowProps) {
+export function TrackerRow({ runId, states, replayBadge }: TrackerRowProps) {
   return (
     <div className="flex items-center gap-2" data-testid="tracker-row" data-run-id={runId}>
       <code className="font-mono text-2xs text-content-muted" data-testid="tracker-run-id">
         {runId}
       </code>
-      {replay && (
+      {replayBadge !== null && (
         <Badge variant="replay" data-testid="tracker-replay-badge">
-          replay
+          {replayBadge.label}
         </Badge>
       )}
       <div className="flex flex-1 items-center gap-1" data-testid="tracker-strip">

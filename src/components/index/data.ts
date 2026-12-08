@@ -48,13 +48,13 @@ export function runTrackerStates(entry: RunsIndexEntry): TrackerState[] {
 }
 
 /**
- * The delta badge for one entry — only where a published pair exists in the
- * index projection. The index projection publishes no delivery-transition
- * pair and no replay-vs-original timestamps, so there is no badge to render
- * (§14 amendment not planned); the replay framing itself stays the Badge.
+ * The replay framing badge for one entry. There are no delta badges: the
+ * index projection publishes no delivery-transition pair and no
+ * replay-vs-original timestamps, so no numeric delta exists to render (§14
+ * amendment not planned) — the badge carries the replay mode framing only.
  */
-export function deltaBadge(entry: RunsIndexEntry): { label: string; kind: 'replay' } | null {
-  if (entry.mode === 'REPLAY') return { label: 'replay', kind: 'replay' };
+export function replayBadge(entry: RunsIndexEntry): { label: string } | null {
+  if (entry.mode === 'REPLAY') return { label: 'replay' };
   return null;
 }
 

@@ -15,7 +15,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { RunsIndexEntry } from '../../lib/public/load';
@@ -78,11 +78,31 @@ describe('URL-serialized triage state', () => {
     expect(screen.getAllByTestId('run-row')).toHaveLength(1);
   });
 
-  it('a bookmarked query string restores the filtered view on mount', () => {
+  it('a bookmarked query string restores the filtered view after hydration', async () => {
     window.history.replaceState(null, '', '/runs/?delivery=NOT_SENT');
     render(<RunsIndexIsland runs={FIXTURES} />);
-    expect(screen.getAllByTestId('run-row')).toHaveLength(1);
+    // The first render shows the unfiltered SSR view; the mount effect then
+    // restores the deep link without wiping it.
+    await waitFor(() => {
+      expect(screen.getAllByTestId('run-row')).toHaveLength(1);
+    });
+    expect(window.location.search).toBe('?delivery=NOT_SENT');
     expect(screen.getByTestId('tracker-row')).toHaveAttribute('data-run-id', '00000000-0000-4000-8000-00000000000b');
+    expect(screen.getByTestId('delivery-multi-input')).toHaveValue('NOT_SENT');
+  });
+
+  it('keyboard entry into the delivery input keeps typed commas and partial values', () => {
+    render(<RunsIndexIsland runs={FIXTURES} />);
+    const input = screen.getByTestId('delivery-multi-input');
+    fireEvent.change(input, { target: { value: 'SENT' } });
+    fireEvent.change(input, { target: { value: 'SENT,' } });
+    // The raw text survives the re-render, so a second value can be typed.
+    expect(input).toHaveValue('SENT,');
+    // And completing the pair filters on both values.
+    fireEvent.change(input, { target: { value: 'SENT,PENDING' } });
+    expect(input).toHaveValue('SENT,PENDING');
+    expect(screen.getAllByTestId('run-row')).toHaveLength(2);
+    expect(window.location.search).toContain('SENT%2CPENDING');
   });
 
   it('the triage predicate filters lifecycle and delivery independently', () => {
@@ -129,7 +149,7 @@ describe('TrackerRow', () => {
       { dim: 'publish', token: 'SUCCEEDED' },
       { dim: 'delivery', token: 'SENT' },
     ]);
-    render(<TrackerRow runId={FIXTURES[0]!.run_id} states={states} replay={false} />);
+    render(<TrackerRow runId={FIXTURES[0]!.run_id} states={states} replayBadge={null} />);
     const blocks = screen.getAllByTestId('tracker-block');
     expect(blocks).toHaveLength(3);
     expect(screen.getByLabelText('narration: note accepted')).toBeInTheDocument();
@@ -145,7 +165,7 @@ describe('TrackerRow', () => {
       entry({ lifecycle: 'SUCCEEDED', narration_status: null, delivery_status: 'NOT_SENT', mode: 'REPLAY' }),
     );
     expect(quiet.some((state) => state.token === 'NOT_SENT')).toBe(true);
-    render(<TrackerRow runId="r" states={quiet} replay />);
+    render(<TrackerRow runId="r" states={quiet} replayBadge={{ label: 'replay' }} />);
     expect(screen.getByLabelText('delivery: quiet, nothing configured moved')).toBeInTheDocument();
     expect(screen.getByTestId('tracker-replay-badge')).toBeInTheDocument();
   });
@@ -154,7 +174,14 @@ describe('TrackerRow', () => {
 describe('§9.1 rule 1 static scan', () => {
   it('no fetch/XHR/WebSocket/EventSource token appears in any island source file', () => {
     const dir = join(process.cwd(), 'src/components/index');
-    const files = ['RunsIndexIsland.tsx', 'TrackerRow.tsx', 'data.ts'];
+    const files = [
+      'RunsIndexIsland.tsx',
+      'TrackerRow.tsx',
+      'data.ts',
+      ...readdirSync(join(dir, '../ui'))
+        .filter((name) => name.endsWith('.tsx'))
+        .map((name) => `../ui/${name}`),
+    ];
     const tokens = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'];
     for (const file of files) {
       const source = readFileSync(join(dir, file), 'utf8');

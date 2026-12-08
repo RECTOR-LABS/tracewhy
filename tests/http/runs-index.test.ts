@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 
 import { loadTargetConfig } from '../../src/config/target';
 import { migrate, openDb } from '../../src/lib/db/client';
+import { canonicalJson, rawHash } from '../../src/lib/canonical';
 import { fetchPage, harnessDbUrl } from './harness';
 
 const CONFIG = loadTargetConfig('production');
@@ -71,6 +72,106 @@ beforeAll(async () => {
         SCHEDULED_AT,
         SCHEDULED_AT,
       ],
+    });
+  }
+
+  // Minimal bundle for RUN_INDEX_A so the permalink renders a real HTML
+  // body (a run row without its artifacts 500s — recorded as a Task 53
+  // ledger carry; fail-closed on missing projection bytes).
+  const ENCODER = new TextEncoder();
+  const manifest = ENCODER.encode(
+    canonicalJson({
+      run_id: RUN_INDEX_A,
+      lifecycle: 'SUCCEEDED',
+      sufficiency_verdict: 'CONTEXT_SUFFICIENT',
+      mode: 'LIVE',
+      profile: 'production',
+      scheduled_at: SCHEDULED_AT,
+      graph_hash: sha(`${RUN_INDEX_A}-graph`),
+      note_hash: sha(`${RUN_INDEX_A}-note`),
+      run_hash: sha(`${RUN_INDEX_A}-run`),
+      stored_keys: {
+        manifest: sha(`${RUN_INDEX_A}-m`),
+        graph: sha(`${RUN_INDEX_A}-g`),
+        note: sha(`${RUN_INDEX_A}-n`),
+      },
+      published_at: SCHEDULED_AT,
+      attributions: {
+        coingecko_market: 'cg',
+        geckoterminal: 'gt',
+        solana_rpc: 'rpc',
+      },
+      model_version: 'deterministic',
+      prompt_version: 'PROMPT_V1',
+      config_hash: CONFIG.config_hash,
+      p95_evidence: { pool_trade: 0 },
+      identity_resolution: {
+        coinId: CONFIG.coin_id,
+        mint: CONFIG.mint,
+        network: CONFIG.network,
+        pool: CONFIG.pool,
+        dexFamily: CONFIG.dex_family,
+        checks: [],
+        sourceCallIds: [],
+      },
+      acquisitions: [],
+      freshness: [],
+    }),
+  );
+  const graph = ENCODER.encode(
+    canonicalJson({
+      schemaVersion: '1.0.0',
+      runId: RUN_INDEX_A,
+      observations: [],
+      events: [],
+      chainFacts: [],
+      missing: [],
+      moveInterval: null,
+      tradeCoverage: null,
+      hypotheses: [],
+      sufficiency: {
+        verdict: 'NOT_EVALUATED',
+        required_checks: [],
+        missing_required: [],
+        missing_optional: [],
+        allowed_note_class: 'STATUS_ONLY',
+        graph_hash: sha(`${RUN_INDEX_A}-graph`),
+        deterministic_reasons: ['DEPENDENCY_UNAVAILABLE'],
+      },
+    }),
+  );
+  const note = ENCODER.encode(
+    canonicalJson({
+      note_id: `note:${RUN_INDEX_A}`,
+      run_id: RUN_INDEX_A,
+      mode: 'LIVE',
+      evidence_anchor: sha(`${RUN_INDEX_A}-graph`),
+      headline: 'quiet tick baseline',
+      facts: ['available evidence does not support a candidate explanation'],
+      contemporaneous_event_ids: [],
+      candidate_hypothesis_ids: [],
+      missing_or_unknown_text: 'unknown',
+      verdict: 'CONTEXT_SUFFICIENT',
+      cause_unknown: 'CAUSE_UNKNOWN',
+      word_count: 10,
+      narration_mode: 'FALLBACK',
+      sentence_plan_hash: sha(`${RUN_INDEX_A}-plan`),
+      model_version: 'deterministic',
+      prompt_version: 'PROMPT_V1',
+      validation_report: { ok: true, violations: [] },
+      attribution: { coingecko_market: 'cg', geckoterminal: 'gt', solana_rpc: 'rpc' },
+      source_text_sections: [],
+    }),
+  );
+  for (const [kind, bytes] of [
+    ['manifest', manifest],
+    ['graph', graph],
+    ['note', note],
+  ] as const) {
+    await db.execute({
+      sql: `INSERT INTO public_artifacts (run_id, artifact_kind, bytes, sha256, updated_at)
+            VALUES (?, ?, ?, ?, ?)`,
+      args: [RUN_INDEX_A, kind, bytes, rawHash(bytes), SCHEDULED_AT],
     });
   }
 });
@@ -160,11 +261,13 @@ describe('/runs/ island register', () => {
 describe('permalink register untouched', () => {
   it('/runs/{id}/ keeps the strict CSP with zero inline scripts and zero style attributes', async () => {
     const response = await fetchPage(`/runs/${RUN_INDEX_A}/`);
-    // No artifacts seeded: the permalink serves nothing (error/404 class) —
-    // the register header is the assertion, not the status.
-    expect([404, 500]).toContain(response.status);
+    expect(response.status).toBe(200);
+    const html = await response.text();
     const directives = cspDirectives(response.headers.get('content-security-policy'));
     expect(directives.get('style-src')).toBe("'self'");
     expect(directives.get('script-src')).toBe("'self'");
+    // Zero client JS, zero inline styles on the permalink body.
+    expect(html.match(/<script\b/g) ?? []).toHaveLength(0);
+    expect(html).not.toContain('style=');
   });
 });

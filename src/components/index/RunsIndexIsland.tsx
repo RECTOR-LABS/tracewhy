@@ -4,7 +4,7 @@
  * history.replaceState; the command menu jumps between runs with plain
  * top-level navigation. */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { RunsIndexEntry } from '../../lib/public/load';
 import { Badge } from '../ui/badge';
@@ -30,7 +30,7 @@ import {
   LIFECYCLE_OPTIONS,
   applyFilter,
   defaultFilter,
-  deltaBadge,
+  replayBadge,
   filterFromSearch,
   filterToSearch,
   runTrackerStates,
@@ -45,15 +45,33 @@ export interface RunsIndexIslandProps {
 }
 
 export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
-  const [filter, setFilter] = useState<FilterState>(() =>
-    typeof window === 'undefined' ? defaultFilter() : filterFromSearch(window.location.search),
-  );
+  // SSR and the first client render agree on the default filter; the URL is
+  // restored in a mount effect (below) so hydration never mismatches.
+  const [filter, setFilter] = useState<FilterState>(defaultFilter);
+  const [deliveryText, setDeliveryText] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
+  // Whether the mount effect has consumed location.search; the URL-write
+  // effect must not run before that or it would wipe a deep-linked query.
+  const hydrated = useRef(false);
+
+  // Restore a deep-linked query once on mount (client only — SSR rendered
+  // the default view, so this runs after hydration and never mismatches).
+  // setState in an effect is the sanctioned post-hydration adjustment here:
+  // the first client render must match the server HTML exactly.
+  useEffect(() => {
+    const restored = filterFromSearch(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration URL restore: the first client render must match the server HTML exactly
+    setFilter(restored);
+    setDeliveryText(restored.delivery.join(','));
+    hydrated.current = true;
+  }, []);
 
   // URL-serialized triage state: every filter change rewrites the query
-  // string in place so a bookmark or reload restores the same view.
+  // string in place so a bookmark or reload restores the same view. Skipped
+  // until the mount effect has consumed location.search.
   useEffect(() => {
+    if (!hydrated.current) return;
     const query = filterToSearch(filter);
     const url = `${window.location.pathname}${query === '' ? '' : `?${query}`}`;
     window.history.replaceState(null, '', url);
@@ -90,17 +108,19 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
         <input
           id="runs-delivery-filter"
           data-testid="delivery-multi-input"
-          value={filter.delivery.join(',')}
+          value={deliveryText}
           placeholder={DELIVERY_OPTIONS.join(',')}
-          onChange={(event) =>
+          onChange={(event) => {
+            const text = event.target.value;
+            setDeliveryText(text);
             setFilter({
               ...filter,
-              delivery: event.target.value
+              delivery: text
                 .split(',')
                 .map((value) => value.trim())
                 .filter((value) => (DELIVERY_OPTIONS as readonly string[]).includes(value)),
-            })
-          }
+            });
+          }}
           className="h-7 w-44 rounded-md border border-border-default bg-bg-subtle px-2 font-mono text-2xs text-content-default placeholder:text-content-muted"
         />
         <Button variant="outline" size="sm" onClick={() => setCommandOpen(true)} data-testid="command-open">
@@ -142,7 +162,10 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
             <EmptyDescription>Adjust the status triage or clear the delivery filter.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button variant="outline" size="sm" onClick={() => setFilter(defaultFilter())}>
+            <Button variant="outline" size="sm" onClick={() => {
+              setFilter(defaultFilter());
+              setDeliveryText('');
+            }}>
               Reset triage
             </Button>
           </EmptyContent>
@@ -150,7 +173,7 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
       ) : (
         <div className="flex flex-col gap-2">
           {visible.map((run) => {
-            const badge = deltaBadge(run);
+            const badge = replayBadge(run);
             return (
               <Card key={run.run_id} data-testid="run-row">
                 <CardHeader className="flex-row items-center justify-between">
@@ -181,7 +204,7 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
                   <TrackerRow
                     runId={run.run_id}
                     states={runTrackerStates(run)}
-                    replay={badge !== null}
+                    replayBadge={badge}
                   />
                   {run.sufficiency_verdict !== null && (
                     <p className="font-mono text-2xs text-content-muted">
