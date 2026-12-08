@@ -358,9 +358,11 @@ async function seedArtifact(db: DbClient, runId: string, kind: string, bytes: Ui
 }
 
 let closeDb: (() => Promise<void>) | undefined;
+let harnessDb: DbClient | undefined;
 
 beforeAll(async () => {
   const db = await openDb({ url: harnessDbUrl() });
+  harnessDb = db;
   closeDb = async () => {
     await db.close();
   };
@@ -507,6 +509,42 @@ describe('run permalink (Task 53)', () => {
     expect(etag).toBeTruthy();
     const revalidated = await fetchPage(`/runs/${RUN_MOVE}/`, { headers: { 'if-none-match': etag! } });
     expect(revalidated.status).toBe(304);
+  });
+
+  it('a delivery transition changes the etag: the old If-None-Match gets 200, never a stale 304', async () => {
+    const first = await fetchPage(`/runs/${RUN_MOVE}/`);
+    const oldEtag = first.headers.get('etag')!;
+    // Mutate the mutable delivery row: SENT → PENDING (§22 transition class).
+    const pending = ENCODER.encode(
+      canonicalJson({
+        run_id: RUN_MOVE,
+        delivery_status: 'PENDING',
+        channel: 'TELEGRAM',
+        attempts: 2,
+        next_attempt_at: SCHEDULED_AT,
+        terminal_at: null,
+        failure_reason: null,
+        permalink: null,
+      }),
+    );
+    await harnessDb!.execute({
+      sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+      args: [pending, rawHash(pending), RUN_MOVE, 'delivery'],
+    });
+    try {
+      const revalidated = await fetchPage(`/runs/${RUN_MOVE}/`, { headers: { 'if-none-match': oldEtag } });
+      expect(revalidated.status).toBe(200);
+      expect(revalidated.headers.get('etag')).not.toBe(oldEtag);
+      const html = await revalidated.text();
+      expect(html).toContain('data-testid="delivery-row"');
+      expect(html).toContain('PENDING');
+    } finally {
+      // Restore the SENT projection so later suites and re-runs stay clean.
+      await harnessDb!.execute({
+        sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+        args: [SENT_DELIVERY, rawHash(SENT_DELIVERY), RUN_MOVE, 'delivery'],
+      });
+    }
   });
 
   it('404s unknown runs on both HTML routes', async () => {

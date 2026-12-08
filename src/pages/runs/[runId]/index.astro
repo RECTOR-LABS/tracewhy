@@ -8,6 +8,7 @@
 import '../../../styles/tokens.css';
 import Base from '../../../layouts/Base.astro';
 import RunEvidence from '../../../components/evidence/RunEvidence.astro';
+import { rawHash } from '../../../lib/canonical';
 import { deliveryProjectionFromBytes, loadRunBundle, matchesEtag, servingDb } from '../../../lib/public/load';
 import { ManifestSchema } from '../../../lib/entities';
 import type { EvidenceGraph } from '../../../lib/graph/graph';
@@ -26,11 +27,14 @@ const note = JSON.parse(decoder.decode(bundle.note)) as Note;
 const delivery = deliveryProjectionFromBytes(runId, bundle.delivery);
 const sparklineSvg = bundle.sparkline === null ? null : decoder.decode(bundle.sparkline);
 
-const etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}"`;
+// The payload hash covers the immutable bundle AND the mutable delivery
+// projection the page renders (§17: the index's payload-hash ETag class —
+// a PENDING→SENT transition must change the etag, never 304 stale).
+const etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}${rawHash(bundle.delivery).slice(0, 16)}"`;
 Astro.response.headers.set('cache-control', 'no-cache');
 Astro.response.headers.set('etag', etag);
 if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {
-  return new Response(null, { status: 304 });
+  return new Response(null, { status: 304, headers: { 'cache-control': 'no-cache', etag } });
 }
 
 const title = `${runId} — ${manifest.sufficiency_verdict}`;
