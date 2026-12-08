@@ -12,32 +12,13 @@
 
 /* Radix state animations for the island register (Task 54): shadcn
  * new-york-v4 utilities (animate-in, fade-in, slide-in-from-*, accordion
- * collapses) resolve through tw-animate-css; the permalink register is
+ * collapses and the shadcn accordion keyframes (shipped by tw-animate-css
+ * itself, driven by --radix-accordion-content-height)) resolve; the
+ * permalink register is
  * unaffected — it imports this file too but never uses animation classes.
  * The accordion keyframes are the shadcn theme contract, driven by the
  * Radix --radix-accordion-content-height variable. */
 @import 'tw-animate-css';
-
-@theme {
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-  @keyframes accordion-down {
-    from {
-      height: var(--radix-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
-  }
-  @keyframes accordion-up {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height);
-    }
-  }
-}
 
 :root {
   /* Surface tiers */
