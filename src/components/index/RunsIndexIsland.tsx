@@ -68,10 +68,16 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
   }, []);
 
   // URL-serialized triage state: every filter change rewrites the query
-  // string in place so a bookmark or reload restores the same view. Skipped
-  // until the mount effect has consumed location.search.
+  // string in place so a bookmark or reload restores the same view. The
+  // first run (same flush as the mount restore) is skipped: it would
+  // momentarily rewrite a deep-linked URL to query-less before the restore
+  // lands.
+  const urlWriteRan = useRef(false);
   useEffect(() => {
-    if (!hydrated.current) return;
+    if (!hydrated.current || !urlWriteRan.current) {
+      urlWriteRan.current = true;
+      return;
+    }
     const query = filterToSearch(filter);
     const url = `${window.location.pathname}${query === '' ? '' : `?${query}`}`;
     window.history.replaceState(null, '', url);

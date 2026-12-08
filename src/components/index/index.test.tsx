@@ -179,7 +179,7 @@ describe('§9.1 rule 1 static scan', () => {
       'TrackerRow.tsx',
       'data.ts',
       ...readdirSync(join(dir, '../ui'))
-        .filter((name) => name.endsWith('.tsx'))
+        .filter((name) => name.endsWith('.tsx') || name.endsWith('.ts'))
         .map((name) => `../ui/${name}`),
     ];
     const tokens = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'];
