@@ -1,0 +1,52 @@
+---
+/* Banners and badges (SPEC-FE §4.8, §6). REPLAY (persistent, top-of-page,
+ * violet accent + border (the only violet in the register); DEMO SCHEDULE (persistent badge for the 60-second demo profile. Both carry role="note"
+ * with the SPEC-FE §6 aria-labels; never aria-hidden, never dismissible. */
+interface Props {
+  kind: 'REPLAY' | 'DEMO';
+  originalEvidenceTime?: string;
+  replayTime?: string;
+  originalRunId?: string;
+}
+
+const { kind, originalEvidenceTime, replayTime, originalRunId } = Astro.props;
+---
+
+{
+  kind === 'REPLAY' ? (
+    <aside
+      role="note"
+      aria-label="recorded evidence, not live"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-replay bg-replay/10 px-4 py-2 text-xs text-replay"
+      data-testid="banner-replay"
+    >
+      <span class="font-mono font-medium">REPLAY</span>
+      <span>recorded evidence, not live</span>
+      {originalEvidenceTime && (
+        <span class="font-mono text-2xs" data-testid="banner-original-evidence-time">
+          original evidence {originalEvidenceTime}
+        </span>
+      )}
+      {replayTime && (
+        <span class="font-mono text-2xs" data-testid="banner-replay-time">
+          replayed {replayTime}
+        </span>
+      )}
+      {originalRunId && (
+        <span class="font-mono text-2xs" data-testid="banner-original-run-id">
+          original run {originalRunId}
+        </span>
+      )}
+    </aside>
+  ) : (
+    <aside
+      role="note"
+      aria-label="demo schedule, accelerated clock"
+      class="inline-flex items-center gap-2 rounded-full border border-border-emphasis bg-bg-emphasis px-3 py-0.5 text-2xs font-medium text-content-emphasis"
+      data-testid="banner-demo"
+    >
+      <span class="font-mono">DEMO SCHEDULE</span>
+      <span class="text-content-subtle">accelerated clock; market data is live</span>
+    </aside>
+  )
+}
