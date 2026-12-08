@@ -232,6 +232,14 @@ describe('§5 matrix through real routes (Task 55)', () => {
           after.indexOf('data-testid="note-body"'),
           after.indexOf('data-testid="fact-table"'),
         );
+        // Non-vacuity guards: if either marker is missing (indexOf → −1) or
+        // fact-table precedes note-body, both slices collapse and the
+        // byte-identical check would pass on '' === ''. slice() excludes the
+        // end marker, so assert marker presence and order on the full page.
+        expect(before.indexOf('data-testid="note-body"')).toBeGreaterThan(-1);
+        expect(before.indexOf('data-testid="fact-table"')).toBeGreaterThan(
+          before.indexOf('data-testid="note-body"'),
+        );
         expect(noteAfter).toBe(noteBefore); // the note body is byte-identical
         const row = after.slice(
           after.indexOf('data-testid="delivery-row"'),

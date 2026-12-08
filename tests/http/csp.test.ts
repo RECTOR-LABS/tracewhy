@@ -51,8 +51,10 @@ const TRANSACTION_TOKENS = ['sendTransaction', 'requestAirdrop', 'Keypair'] as c
  * Strips block and line comments so prose like the §18 statement in
  * src/lib/solana/verifier.ts ("no `requestAirdrop`, no `sendTransaction`")
  * does not false-positive the bare-token scan. `//` guarded against `:` so
- * `https://` URLs survive; a string literal swallowed by the line-comment
- * strip could only hide a token inside *another* string, never a live call.
+ * `https://` URLs survive. Honest limitation: the guard inspects only the
+ * single character before `//`, so the strip can over-delete past a string
+ * literal's closing quote and hide a later token (even a live call) on the
+ * same line. This is a heuristic tripwire, not a parser.
  */
 function stripComments(source: string): string {
   return source
