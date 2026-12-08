@@ -14,7 +14,7 @@ import NoteBody from './NoteBody.astro';
 const container = await AstroContainer.create();
 
 const T = '2026-12-05T00:00:00.000Z';
-const sha = (seed: string): string => 'a'.repeat(64);
+const sha = (): string => 'a'.repeat(64);
 
 const observation = (factId: string, value: string) => ({
   fact_id: factId,
@@ -47,7 +47,7 @@ const graph = (observations: ReturnType<typeof observation>[]) =>
       missing_required: [],
       missing_optional: [],
       allowed_note_class: 'EXPLANATORY',
-      graph_hash: sha('g'),
+      graph_hash: sha(),
       deterministic_reasons: [],
     },
   }) as EvidenceGraph;
@@ -57,7 +57,7 @@ const note = (facts: string[]): Note =>
     note_id: 'note:r1',
     run_id: 'r1',
     mode: 'LIVE',
-    evidence_anchor: sha('g'),
+    evidence_anchor: sha(),
     headline: facts[0] ?? 'headline',
     facts: facts.slice(1),
     contemporaneous_event_ids: [],
@@ -67,7 +67,7 @@ const note = (facts: string[]): Note =>
     cause_unknown: 'CAUSE_UNKNOWN',
     word_count: 10,
     narration_mode: 'FALLBACK',
-    sentence_plan_hash: sha('p'),
+    sentence_plan_hash: sha(),
     model_version: 'deterministic',
     prompt_version: 'PROMPT_V1',
     validation_report: { ok: true, violations: [] },

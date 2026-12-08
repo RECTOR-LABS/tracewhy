@@ -22,9 +22,6 @@ async function render(props: Record<string, unknown>): Promise<string> {
   return container.renderToString(ProvenanceFooter as never, { props });
 }
 
-const source = (name: string): string =>
-  readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8');
-
 const HASH_A = 'aa'.repeat(32);
 const HASH_B = 'bb'.repeat(32);
 const HASH_C = 'cc'.repeat(32);
