@@ -1,0 +1,87 @@
+---
+/* Events timeline (SPEC-FE §4.3): semantic ordered list of Events with
+ * TIME_RELATION badges. Badge tone carries causal eligibility — BEFORE_MOVE
+ * and DURING_MOVE are eligible as context; AFTER_MOVE and TIME_UNKNOWN are
+ * visibly marked "cannot explain the initial move." Quoted titles render only
+ * inside the labeled SOURCE TEXT block (§4.7); attribution arrives as a prop
+ * (FR-24), never authored here. Zero-JS register. */
+import type { Event } from '../../lib/entities';
+import { statusClass, type StatusKind } from './status';
+import SourceTextBlock from './SourceTextBlock.astro';
+
+interface Props {
+  events: Event[];
+  /** Server-injected attribution string for the events block (FR-24). */
+  attribution: string;
+}
+
+const { events, attribution } = Astro.props;
+
+/** Causal eligibility per §4.3: only BEFORE/DURING may support a cause. */
+const CANNOT_EXPLAIN = 'cannot explain the initial move';
+
+const badgeOf = (relation: Event['time_relation']): { kind: StatusKind; label: string; cannotExplain: boolean } => {
+  switch (relation) {
+    case 'BEFORE_MOVE':
+    case 'DURING_MOVE':
+      return { kind: 'info', label: relation, cannotExplain: false };
+    case 'AFTER_MOVE':
+    case 'TIME_UNKNOWN':
+      // Visible non-eligibility marker: warning tone + explicit sentence.
+      return { kind: 'warning', label: relation, cannotExplain: true };
+    case 'QUIET_BASELINE':
+      return { kind: 'neutral', label: relation, cannotExplain: false };
+  }
+};
+
+/** Chronological order by effective event time (falling back to posting/retrieval). */
+const chronological = [...events].sort((a, b) => {
+  const ta = a.event_time ?? a.posted_at ?? a.retrieved_at;
+  const tb = b.event_time ?? b.posted_at ?? b.retrieved_at;
+  return ta < tb ? -1 : ta > tb ? 1 : 0;
+});
+---
+
+<section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="events-timeline">
+  <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Events timeline</h2>
+  <ol class="px-4 pb-2">
+    {
+      chronological.map((ev) => {
+        const badge = badgeOf(ev.time_relation);
+        const tone = statusClass(badge.kind);
+        return (
+          <li class="border-t border-border-default py-3" data-testid="event-item" data-event-id={ev.event_id}>
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class:list={[
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-2xs font-medium',
+                  tone.chip,
+                ]}
+              >
+                <Fragment set:html={tone.icon} />
+                {badge.label}
+              </span>
+              {badge.cannotExplain && (
+                <span class="text-2xs text-content-subtle" data-testid="cannot-explain">
+                  {CANNOT_EXPLAIN}
+                </span>
+              )}
+              <span class="font-mono text-2xs tabular-nums text-content-subtle">
+                {ev.event_time ?? ev.posted_at ?? ev.retrieved_at}
+              </span>
+            </div>
+            {ev.description && (
+              <p class="mt-1 text-xs text-content-muted" data-testid="event-description">
+                {ev.description}
+              </p>
+            )}
+            <div class="mt-2">
+              <SourceTextBlock title={ev.title} source={ev.source_name} postedAt={ev.posted_at ?? ev.retrieved_at} />
+            </div>
+          </li>
+        );
+      })
+    }
+  </ol>
+  <p class="px-4 pb-3 text-2xs text-content-subtle" data-testid="events-attribution">{attribution}</p>
+</section>

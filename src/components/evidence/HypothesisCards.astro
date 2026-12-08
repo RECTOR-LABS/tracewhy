@@ -1,0 +1,113 @@
+---
+/* Hypothesis cards (SPEC-FE §4.4): one card per EMITTED hypothesis — type,
+ * UNPROVEN chip, supporting/contradictory fact+event links, and at least one
+ * alternative link. Coverage-forbidden types have no cards (the coverage
+ * panel discloses that, not this block). UNKNOWN is a verdict status, never a
+ * fabricated explanation (SPEC-BE §12.3 keep-silent rule): on a move run with
+ * CONTEXT_SUFFICIENT and zero emitted hypotheses it renders as its own quiet
+ * card with the pinned sentence. Quiet runs render no hypothesis cards at all
+ * — the run page passes `moveRun: false` (graph signal: no move interval).
+ * Zero-JS register. */
+import type { Hypothesis, Sufficiency } from '../../lib/entities';
+import { statusClass } from './status';
+
+interface Props {
+  hypotheses: Hypothesis[];
+  sufficiency: Sufficiency;
+  /** Move-run marker from the data layer (move interval exists). Default true: hypothesis cards render on move-run views only. */
+  moveRun?: boolean;
+}
+
+const { hypotheses, sufficiency, moveRun = true } = Astro.props;
+
+const UNPROVEN = 'UNPROVEN';
+const QUIET_SENTENCE = 'available evidence does not support a candidate explanation';
+
+const unproven = statusClass('info');
+const quiet = statusClass('neutral');
+---
+
+{
+  moveRun === false ? null : hypotheses.length === 0 && sufficiency.verdict === 'CONTEXT_SUFFICIENT' ? (
+    <section class="rounded-lg border border-border-default bg-bg-emphasis p-4" data-testid="unknown-quiet-card">
+      <span
+        class:list={[
+          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-2xs font-medium',
+          quiet.chip,
+        ]}
+      >
+        <Fragment set:html={quiet.icon} />
+        UNKNOWN
+      </span>
+      <p class="mt-2 text-sm text-content-muted" data-testid="unknown-sentence">
+        {QUIET_SENTENCE}
+      </p>
+    </section>
+  ) : (
+    <section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="hypothesis-cards">
+      <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Candidate hypotheses</h2>
+      <div class="px-4 pb-3">
+        {hypotheses.map((h) => (
+          <article class="mt-2 rounded-md border border-border-subtle bg-bg-subtle p-3" data-testid="hypothesis-card" id={h.hypothesis_id}>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-mono text-xs font-medium text-content-emphasis">{h.type}</h3>
+              <span
+                class:list={[
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-2xs font-medium',
+                  unproven.chip,
+                ]}
+              >
+                <Fragment set:html={unproven.icon} />
+                {UNPROVEN}
+              </span>
+            </div>
+            <dl class="mt-2 space-y-1 text-2xs">
+              <div class="flex flex-wrap items-baseline gap-1" data-testid="supporting-links">
+                <dt class="text-content-subtle">Supporting</dt>
+                <dd class="flex flex-wrap gap-1">
+                  {h.supporting_fact_ids.map((id) => (
+                    <code class="font-mono text-content-muted" data-fact-id={id}>
+                      {id}
+                    </code>
+                  ))}
+                  {h.supporting_event_ids.map((id) => (
+                    <code class="font-mono text-content-muted" data-event-id={id}>
+                      {id}
+                    </code>
+                  ))}
+                </dd>
+              </div>
+              {(h.contradictory_fact_ids.length > 0 || h.contradictory_event_ids.length > 0) && (
+                <div class="flex flex-wrap items-baseline gap-1" data-testid="contradictory-links">
+                  <dt class="text-content-subtle">Contradictory</dt>
+                  <dd class="flex flex-wrap gap-1">
+                    {h.contradictory_fact_ids.map((id) => (
+                      <code class="font-mono text-content-muted" data-fact-id={id}>
+                        {id}
+                      </code>
+                    ))}
+                    {h.contradictory_event_ids.map((id) => (
+                      <code class="font-mono text-content-muted" data-event-id={id}>
+                        {id}
+                      </code>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              <div class="flex flex-wrap items-baseline gap-1" data-testid="alternative-links">
+                <dt class="text-content-subtle">Alternatives</dt>
+                <dd class="flex flex-wrap gap-1">
+                  {h.alternative_hypothesis_ids.map((id) => (
+                    <a class="font-mono text-content-emphasis underline" href={`#${id}`} data-testid="alternative-link">
+                      {id}
+                    </a>
+                  ))}
+                </dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}

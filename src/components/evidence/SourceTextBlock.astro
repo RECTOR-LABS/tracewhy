@@ -1,0 +1,35 @@
+---
+/* SOURCE TEXT block (SPEC-FE §4.7): quoted third-party titles render in a
+ * visibly distinct block labeled "SOURCE TEXT — not an agent assertion" —
+ * dashed border, distinct background, serif italic typography — never the
+ * agent-prose styling. Zero-JS register: server template, text nodes only. */
+
+/** Em-dash ruling of record: SPEC copy composes in frontmatter, templates render expressions. */
+const DASH = '—';
+const LABEL = `SOURCE TEXT ${DASH} not an agent assertion`;
+
+interface Props {
+  /** Quoted third-party title — rendered here and nowhere else (§4.3). */
+  title: string;
+  /** Source display name (data layer composes any provenance wording). */
+  source: string;
+  /** Post/publication timestamp (machine-verifiable: mono tabular-nums). */
+  postedAt: string;
+}
+
+const { title, source, postedAt } = Astro.props;
+---
+
+<blockquote
+  class="rounded-md border border-dashed border-border-subtle bg-bg-subtle px-3 py-2 font-serif italic"
+  data-testid="source-text-block"
+>
+  <span class="block font-sans text-2xs font-medium not-italic tracking-wide text-content-subtle" data-testid="source-text-label">
+    {LABEL}
+  </span>
+  <span class="mt-1 block text-sm text-content-emphasis" data-testid="source-text-title">{title}</span>
+  <span class="mt-1 flex flex-wrap items-center gap-x-2 font-sans text-2xs not-italic text-content-subtle">
+    <span data-testid="source-text-source">{source}</span>
+    <span class="font-mono tabular-nums" data-testid="source-text-posted">posted {postedAt}</span>
+  </span>
+</blockquote>
