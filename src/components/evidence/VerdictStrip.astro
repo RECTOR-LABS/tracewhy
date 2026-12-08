@@ -11,9 +11,12 @@ interface Props {
   asOf: string;
   configHashShort: string;
   terminalFailure?: string;
+  /** Optional-context news/insights absence, disclosed per §4.5/§5 — never a cause-status token. */
+  sourcesMissing?: boolean;
 }
 
-const { verdict, causeStatus, asOf, configHashShort, terminalFailure } = Astro.props;
+const { verdict, causeStatus, asOf, configHashShort, terminalFailure, sourcesMissing } =
+  Astro.props;
 
 let kind: StatusKind;
 let headline: string;
@@ -23,6 +26,11 @@ if (terminalFailure) {
   kind = 'error';
   headline = terminalFailure;
   headlinePhrase = STATUS_PHRASES[terminalFailure];
+} else if (verdict === 'NOT_EVALUATED') {
+  // SufficiencyVerdict never reaches a completed evaluation; WITHOUT a named
+  // TerminalFailure it still must not read as success (SPEC-BE §6).
+  kind = 'error';
+  headline = verdict;
 } else if (verdict === 'INSUFFICIENT_EVIDENCE') {
   kind = 'warning';
   headline = verdict;
@@ -31,8 +39,12 @@ if (terminalFailure) {
   kind = 'neutral';
   headline = causeStatus;
   headlinePhrase = STATUS_PHRASES[causeStatus];
-} else {
+} else if (verdict === 'CONTEXT_SUFFICIENT') {
   kind = 'success';
+  headline = verdict;
+} else {
+  // Unknown verdict tokens never render as success.
+  kind = 'warning';
   headline = verdict;
 }
 
@@ -78,7 +90,7 @@ const causePair = `CAUSE_UNKNOWN \u2014 ${STATUS_PHRASES.CAUSE_UNKNOWN}`;
   }
 
   {
-    kind === 'success' && causeStatus === 'MISSING_NEWS' && (
+    kind === 'success' && sourcesMissing && (
       <span
         class:list={[
       "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium",

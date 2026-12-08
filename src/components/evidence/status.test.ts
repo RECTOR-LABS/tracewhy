@@ -116,7 +116,7 @@ describe('StatusPanel — operational panel ends the scroll', () => {
 });
 
 describe('VerdictStrip — every §5 row renders its label + icon', () => {
-  const cases: Array<[string, string, Record<string, string>, string]> = [
+  const cases: Array<[string, string, Record<string, string | boolean>, string]> = [
     // [test name, expected label, props, expected token]
     [
       'all 8 TerminalFailure strips render error label + icon + the failure token',
@@ -145,8 +145,14 @@ describe('VerdictStrip — every §5 row renders its label + icon', () => {
     [
       'missing news renders the disclosed chip',
       'Context sufficient',
-      { verdict: 'CONTEXT_SUFFICIENT', causeStatus: 'MISSING_NEWS' },
+      { verdict: 'CONTEXT_SUFFICIENT', sourcesMissing: true },
       'sources missing (disclosed)',
+    ],
+    [
+      'NOT_EVALUATED without a named failure never renders as success',
+      'Operational failure',
+      { verdict: 'NOT_EVALUATED' },
+      'NOT_EVALUATED',
     ],
   ];
 
@@ -162,6 +168,18 @@ describe('VerdictStrip — every §5 row renders its label + icon', () => {
       expect(html).toContain(token);
     });
   }
+
+  it('NOT_EVALUATED with no terminalFailure carries no success encoding', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'NOT_EVALUATED',
+      asOf: '2026-12-08T12:00:00Z',
+      configHashShort: '9f2ac1d4',
+    });
+    expect(html).toContain('Operational failure');
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('Context sufficient');
+    expect(html).toContain('data-status-kind="error"');
+  });
 
   it('all 8 TerminalFailure codes render through the strip', async () => {
     for (const token of TERMINAL_FAILURES) {
