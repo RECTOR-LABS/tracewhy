@@ -38,7 +38,9 @@ function factSpans(text: string): FactSpan[] {
     .sort((a, b) => b.value.length - a.value.length);
   const spans: FactSpan[] = [];
   for (const { value, factId } of numeric) {
-    const pattern = new RegExp(`(?<![\\d.$%_-])${value.replaceAll('.', '\\.')}(?!\\d)`, 'g');
+    // Trailing lookahead blocks decimal continuation too: fact "67" must
+    // never wrap inside "67.5%" (hash fidelity on the only prose surface).
+    const pattern = new RegExp(`(?<![\\d.$%_-])${value.replaceAll('.', '\\.')}(?!\\.?\\d)`, 'g');
     for (const match of text.matchAll(pattern)) {
       const start = match.index;
       if (start === undefined) continue;

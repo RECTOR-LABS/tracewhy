@@ -30,7 +30,7 @@ const sparklineSvg = bundle.sparkline === null ? null : decoder.decode(bundle.sp
 // The payload hash covers the immutable bundle AND the mutable delivery
 // projection the page renders (§17: the index's payload-hash ETag class —
 // a PENDING→SENT transition must change the etag, never 304 stale).
-const etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}${rawHash(bundle.delivery).slice(0, 16)}"`;
+const etag = `"${manifest.stored_keys.manifest.slice(0, 16)}${manifest.stored_keys.graph.slice(0, 16)}${manifest.stored_keys.note.slice(0, 16)}${rawHash(bundle.delivery).slice(0, 16)}${rawHash(new TextEncoder().encode(bundle.run.updated_at)).slice(0, 16)}"`;
 Astro.response.headers.set('cache-control', 'no-cache');
 Astro.response.headers.set('etag', etag);
 if (matchesEtag(Astro.request.headers.get('if-none-match'), etag)) {

@@ -316,17 +316,18 @@ interface RunRow {
   verdict: string;
   mode?: 'LIVE' | 'REPLAY';
   replayOf?: string;
+  stageTimestamps?: Record<string, string>;
 }
 
 async function seedRun(db: DbClient, row: RunRow): Promise<void> {
   await db.execute({
     sql: `INSERT INTO runs (
             run_id, schedule_tick, scheduled_at, trigger_type, idempotency_key,
-            target_config_hash, mode, profile, replay_of_run_id, stage, lifecycle,
+            target_config_hash, mode, profile, replay_of_run_id, stage, stage_timestamps, lifecycle,
             terminal_failure, retry_disposition, narration_status, sufficiency_verdict,
             started_at, completed_at, graph_hash, note_hash, run_hash, created_at, updated_at
           )
-          VALUES (?, ?, ?, 'SCHEDULED', ?, ?, ?, 'production', ?, 'COMPLETED', ?, ?, 'NEW_TICK_PUBLISH', 'FALLBACK', ?, ?, ?, ?, ?, ?, ?, ?)`,
+          VALUES (?, ?, ?, 'SCHEDULED', ?, ?, ?, 'production', ?, 'COMPLETED', ?, ?, ?, 'NEW_TICK_PUBLISH', 'FALLBACK', ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       row.runId,
       `tracewhy:v1:jup:${SCHEDULED_AT}`,
@@ -335,6 +336,7 @@ async function seedRun(db: DbClient, row: RunRow): Promise<void> {
       CONFIG.config_hash,
       row.mode ?? 'LIVE',
       row.replayOf ?? null,
+      row.stageTimestamps === undefined ? null : canonicalJson(row.stageTimestamps),
       row.lifecycle,
       row.terminalFailure ?? null,
       row.verdict,
@@ -367,10 +369,11 @@ beforeAll(async () => {
     await db.close();
   };
   await migrate(db);
-  await seedRun(db, { runId: RUN_MOVE, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT' });
+  const STAGES = { TRIGGERED: SCHEDULED_AT, VERIFIED: SCHEDULED_AT, PUBLISHED: SCHEDULED_AT, COMPLETED: SCHEDULED_AT };
+  await seedRun(db, { runId: RUN_MOVE, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', stageTimestamps: STAGES });
   await seedRun(db, { runId: RUN_FAILURE, lifecycle: 'FAILED', terminalFailure: 'DEPENDENCY_UNAVAILABLE', verdict: 'NOT_EVALUATED' });
   await seedRun(db, { runId: RUN_REPLAY, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', mode: 'REPLAY', replayOf: RUN_MOVE });
-  await seedRun(db, { runId: RUN_QUIET, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT' });
+  await seedRun(db, { runId: RUN_QUIET, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', stageTimestamps: STAGES });
 
   for (const [runId, kind, mode] of [
     [RUN_MOVE, 'move', 'LIVE'],
@@ -482,6 +485,22 @@ describe('run permalink (Task 53)', () => {
     expect(html).toContain('border-replay');
     expect(html).toContain(`data-testid="banner-original-run-id"`);
     expect(html).toContain('recorded evidence, not live');
+  });
+
+  it('renders the stage timeline strip from the runs row stage_timestamps', async () => {
+    const html = await body(`/runs/${RUN_MOVE}/`);
+    expect(html).toContain('data-testid="run-timeline-strip"');
+    expect(html).toContain('data-token="SUCCEEDED"');
+    expect(html).toContain('data-dim="PUBLISHED"');
+    expect(html).not.toContain('data-quiet="true"');
+  });
+
+  it('a quiet tick renders the gray-blue timeline with QUIET tokens', async () => {
+    const html = await body(`/runs/${RUN_QUIET}/`);
+    expect(html).toContain('data-testid="run-timeline-strip"');
+    expect(html).toContain('data-quiet="true"');
+    expect(html).toContain('data-token="QUIET"');
+    expect(html).not.toContain('data-token="SUCCEEDED"');
   });
 
   it('the quiet fixture renders zero hypothesis cards', async () => {

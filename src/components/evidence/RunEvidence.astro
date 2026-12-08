@@ -98,10 +98,14 @@ const STAGE_ORDER = [
   'COMPLETED',
 ] as const;
 const timestamps = run.stage_timestamps ?? {};
+// A quiet tick (no configured move) renders the full-length gray-blue strip;
+// its completed stages never read as a green success chain.
+const quietTick = graph.moveInterval === null;
 const timelineStates = STAGE_ORDER.filter((stage) => stage in timestamps).map((stage, index, stages) => ({
   dim: stage,
-  token:
-    run.lifecycle === 'FAILED' && index === stages.length - 1
+  token: quietTick
+    ? 'QUIET'
+    : run.lifecycle === 'FAILED' && index === stages.length - 1
       ? 'FAILED'
       : run.lifecycle === 'SUCCEEDED'
         ? 'SUCCEEDED'
