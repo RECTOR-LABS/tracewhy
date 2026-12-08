@@ -1,0 +1,61 @@
+---
+/* Chain facts (SPEC-FE §4, FR-24): RPC method, provider, context_slot,
+ * commitment and decoded accounts per ChainEvidence record, with the
+ * independent-RPC attribution string (prop) beside the block carrying
+ * provider + context slot. Numerics render tabular-nums mono with their
+ * chain fact ID. Zero-JS register. */
+import type { ChainEvidence } from '../../lib/entities';
+import { STATUS_PHRASES } from './status';
+
+interface Props {
+  facts: ChainEvidence[];
+  attribution: { coingecko_market: string; geckoterminal: string; solana_rpc: string };
+}
+
+const { facts, attribution } = Astro.props;
+---
+
+<section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="chain-facts">
+  <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Chain facts</h2>
+  <p class="px-4 pt-1 text-2xs text-content-subtle">{attribution.solana_rpc}</p>
+  <ul class="space-y-2 p-4">
+    {
+      facts.map((f) => (
+        <li class="rounded border border-border-default p-2" data-testid="chain-fact">
+          <p class="font-mono text-2xs text-content-subtle">
+            <span data-fact-id={f.chain_fact_id}>{f.chain_fact_id}</span>
+            <span class="ml-2 font-sans">
+              {f.rpc_method}
+              {' '}
+              {f.rpc_provider}
+              {' '}
+              {f.commitment}
+            </span>
+            {f.verification_status === 'RPC_UNVERIFIED' && (
+              <span class="ml-2 inline-flex items-center rounded-full border border-warning-emphasis-bg bg-warning-soft-bg px-2 py-0.5 font-mono text-2xs text-warning-default-content">
+                RPC_UNVERIFIED
+              </span>
+            )}
+          </p>
+          <p class="text-2xs text-content-subtle">
+            slot <span class="font-mono tabular-nums text-content-emphasis" data-fact-id={f.chain_fact_id}>{f.context_slot}</span>
+          </p>
+          <p class="break-all font-mono text-2xs text-content-subtle">{f.address}</p>
+          {f.verification_status === 'RPC_UNVERIFIED' && (
+            <p class="text-2xs text-warning-default-content">{STATUS_PHRASES.RPC_UNVERIFIED}</p>
+          )}
+          <dl class="mt-1 grid grid-cols-2 gap-x-4 text-2xs">
+            {Object.entries(f.decoded_fields).map(([key, value]) => (
+              <>
+                <dt class="font-mono text-content-subtle">{key}</dt>
+                <dd class="font-mono tabular-nums text-content-emphasis" data-fact-id={`${f.chain_fact_id}:field:${key}`}>
+                  {String(value)}
+                </dd>
+              </>
+            ))}
+          </dl>
+        </li>
+      ))
+    }
+  </ul>
+</section>

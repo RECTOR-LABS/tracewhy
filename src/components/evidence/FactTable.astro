@@ -1,0 +1,78 @@
+---
+/* Fact table (SPEC-FE §4, FR-24): one row per observation with a class badge,
+ * subject, value + unit in tabular-nums mono, window and as_of. Every numeric
+ * carries its data-fact-id and renders the graph's decimal string byte-for-byte.
+ * Derived rows disclose formula + input fact IDs verbatim; provisional/stale/
+ * truncated render as chips. Attribution strings arrive as props (Task 52's
+ * attributionFor) and render beside the matching derived-data block — never
+ * authored here. Zero-JS register. */
+import type { Observation } from '../../lib/entities';
+
+interface Props {
+  observations: Observation[];
+  attribution: { coingecko_market: string; geckoterminal: string; solana_rpc: string };
+}
+
+const { observations, attribution } = Astro.props;
+
+/** FR-24 block mapping: which attribution string stands beside this row. */
+const attributionFor = (o: Observation): string => {
+  if (o.class === 'POOL_OBSERVATION' || o.class === 'TRADE_OBSERVATION') return attribution.geckoterminal;
+  return attribution.coingecko_market;
+};
+
+const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
+  if (kind === 'stale')
+    return 'inline-flex items-center rounded-full border border-warning-emphasis-bg bg-warning-soft-bg px-2 py-0.5 text-2xs font-medium text-warning-default-content';
+  if (kind === 'truncated')
+    return 'inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 text-2xs font-medium text-error-default-content';
+  return 'inline-flex items-center rounded-full border border-info-emphasis-bg bg-info-soft-bg px-2 py-0.5 text-2xs font-medium text-info-default-content';
+};
+---
+
+<section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="fact-table">
+  <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Fact table</h2>
+  <table class="w-full text-sm">
+    <tbody>
+      {
+        observations.map((o) => (
+          <tr class="border-t border-border-default" data-testid="fact-row">
+            <td class="px-4 py-2 align-top">
+              <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle">
+                {o.class}
+              </span>
+            </td>
+            <td class="px-2 py-2 align-top">
+              <span class="font-medium text-content-emphasis">{o.subject}</span>
+              {o.derivation_formula && (
+                <span class="block text-2xs text-content-subtle" data-testid="fact-formula">
+                  {o.derivation_formula} ({(o.derivation_input_fact_ids ?? []).join(', ')})
+                </span>
+              )}
+            </td>
+            <td class="px-2 py-2 text-right align-top">
+              <span class="font-mono tabular-nums text-content-emphasis" data-fact-id={o.fact_id}>{o.value}</span>
+              {o.unit && <span class="ml-1 text-2xs text-content-subtle">{o.unit}</span>}
+            </td>
+            <td class="px-2 py-2 align-top font-mono text-2xs tabular-nums text-content-subtle">
+              {o.window_start && (
+                <span class="block">
+                  {o.window_start} → {o.window_end}
+                </span>
+              )}
+              <span>as of {o.as_of}</span>
+            </td>
+            <td class="px-4 py-2 text-right align-top">
+              {o.provisional && (
+                <span class={flagChip('provisional')}>provisional</span>
+              )}
+              {o.stale && <span class={flagChip('stale')}>stale</span>}
+              {o.truncated && <span class={flagChip('truncated')}>truncated</span>}
+              <span class="mt-1 block text-2xs text-content-subtle">{attributionFor(o)}</span>
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</section>

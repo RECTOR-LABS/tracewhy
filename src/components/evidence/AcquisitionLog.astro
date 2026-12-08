@@ -1,0 +1,74 @@
+---
+/* Acquisition log (SPEC-FE §4): the judge-path endpoint log — call id,
+ * endpoint, data_as_of, HTTP status and retries — plus freshness lag
+ * pass/fail per field group. Machine-verifiable values render mono
+ * tabular-nums (documented REFLEX waiver). Zero-JS register. */
+import type { Acquisition, FreshnessAssessment } from '../../lib/entities';
+
+interface Props {
+  acquisitions: Acquisition[];
+  freshness: FreshnessAssessment[];
+}
+
+const { acquisitions, freshness } = Astro.props;
+const GROUPS = ['market_24h', 'pool_trade', 'rpc', 'candles'] as const;
+const groupRows = GROUPS.map((group) => {
+  const rows = freshness.filter((f) => f.field_group === group);
+  return {
+    group,
+    passed: rows.length > 0 && rows.every((f) => f.passed),
+    p95: rows.map((f) => f.p95_seconds).find((v) => v !== null) ?? null,
+  };
+});
+const passChip = 'inline-flex items-center rounded-full border border-success-emphasis-bg bg-success-soft-bg px-2 py-0.5 font-mono text-2xs text-success-default-content';
+const failChip = 'inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 font-mono text-2xs text-error-default-content';
+---
+
+<section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="acquisition-log">
+  <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Acquisition log</h2>
+  <table class="w-full text-sm">
+    <tbody>
+      {
+        acquisitions.map((a) => (
+          <tr class="border-t border-border-default" data-testid="acquisition-row">
+            <td class="px-4 py-2 font-mono text-2xs text-content-subtle">{a.call_id}</td>
+            <td class="px-2 py-2 font-mono text-2xs text-content-emphasis">{a.endpoint_template}</td>
+            <td class="px-2 py-2 font-mono text-2xs tabular-nums text-content-subtle">
+              {a.data_as_of ?? 'data_as_of unavailable'}
+            </td>
+            <td class="px-2 py-2 font-mono text-2xs tabular-nums text-content-subtle">
+              {a.http_status ?? '—'} · attempts {a.attempts}
+            </td>
+            <td class="px-4 py-2 text-right">
+              {a.missing_reason && (
+                <span class="inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 font-mono text-2xs text-error-default-content">
+                  {a.missing_reason}
+                </span>
+              )}
+              {a.truncated && (
+                <span class="inline-flex items-center rounded-full border border-warning-emphasis-bg bg-warning-soft-bg px-2 py-0.5 font-mono text-2xs text-warning-default-content">
+                  TRUNCATED
+                </span>
+              )}
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <dl class="flex flex-wrap gap-x-6 gap-y-1 px-4 pb-4 pt-1" data-testid="lag-groups">
+    {
+      groupRows.map((g) => (
+        <div class="flex items-center gap-1">
+          <dt class="font-mono text-2xs text-content-subtle">{g.group}</dt>
+          <dd>
+            <span class={g.passed ? passChip : failChip}>
+              {g.passed ? 'PASS' : 'FAIL'}
+              {g.p95 !== null && <span class="ml-1 tabular-nums">p95 {g.p95}s</span>}
+            </span>
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>

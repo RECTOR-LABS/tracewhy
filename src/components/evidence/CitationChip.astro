@@ -1,0 +1,29 @@
+---
+/* Citation chip (SPEC-FE §4): a <details>/<summary> disclosure per fact with
+ * an accessible name and the full raw hash copyable in a mono <code>. The
+ * name composes from props only; the hash is never truncated in the code
+ * element. Zero-JS register. */
+interface Props {
+  factId: string;
+  subject?: string;
+  endpoint?: string;
+  rawHash?: string;
+  rawHashShort: string;
+}
+
+const { factId, subject, endpoint, rawHash, rawHashShort } = Astro.props;
+const labelSubject = subject ?? endpoint ?? factId;
+const fullHash = rawHash ?? rawHashShort;
+---
+
+<details class="inline-block" aria-label={`fact ${factId}, ${labelSubject}, raw hash ${rawHashShort}`} data-testid="citation-chip">
+  <summary class="cursor-pointer list-none rounded-full border border-border-default bg-bg-emphasis px-2 py-0.5 text-2xs text-content-subtle hover:text-content-emphasis">
+    <span class="font-mono">{factId}</span>
+    <span>{labelSubject}</span>
+    <span class="font-mono">raw hash {rawHashShort}</span>
+  </summary>
+  <div class="mt-1 rounded border border-border-default bg-bg-emphasis p-2">
+    {endpoint && <p class="text-2xs text-content-subtle">{endpoint}</p>}
+    <code class="block break-all font-mono text-2xs text-content-emphasis select-all">{fullHash}</code>
+  </div>
+</details>
