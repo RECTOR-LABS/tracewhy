@@ -74,13 +74,33 @@ describe('FactTable — byte-exact numeric rendering', () => {
       provisional: true,
       truncated: true,
     }),
-    obs({ fact_id: 'F-004', class: 'MARKET_OBSERVATION', subject: 'SOL price at window start', value: '127.5500', unit: 'USD' }),
+    obs({
+      fact_id: 'F-004',
+      class: 'MARKET_OBSERVATION',
+      subject: 'SOL price at window start',
+      value: '127.5500',
+      unit: 'USD',
+    }),
+    obs({ fact_id: 'F-005', class: 'CHAIN_OBSERVATION', subject: 'pool base reserve', value: '987654321', unit: 'tokens' }),
+    obs({
+      fact_id: 'F-006',
+      class: 'DERIVED_OBSERVATION',
+      subject: 'reserve change',
+      value: '1.5',
+      unit: '%',
+      derivation_formula: '(now - prior) / prior * 100',
+      derivation_input_fact_ids: ['F-002'],
+    }),
   ];
 
   it('every rendered numeric carries a data-fact-id from the graph and equals it byte-for-byte', async () => {
     const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    const ids = [...html.matchAll(/data-fact-id="([^"]+)"/g)].map((m) => m[1]);
+    const graphIds = new Set(observations.map((o) => o.fact_id));
+    // Reverse direction: every id the component emits exists in the input graph.
+    for (const id of ids) expect(graphIds.has(id)).toBe(true);
     for (const o of observations) {
-      expect(html).toContain(`data-fact-id="${o.fact_id}"`);
+      expect(ids).toContain(o.fact_id);
       // The rendered string equals the graph's decimal string byte-for-byte.
       expect(html).toContain(`>${o.value}<`);
     }
@@ -116,11 +136,21 @@ describe('FactTable — byte-exact numeric rendering', () => {
     expect(html).toContain('truncated');
   });
 
-  it('renders each attribution string from props beside the matching rows', async () => {
+  it('renders each attribution string beside the matching block, from props', async () => {
     const html = await render(FactTable, { observations, attribution: ATTRIBUTION });
+    // CoinGecko-market beside market/derived-from-market rows (F-001…F-004).
     expect(html).toContain(ATTRIBUTION.coingecko_market);
+    // GeckoTerminal beside pool rows (F-002) and derived-from-pool rows (F-006).
     expect(html).toContain(ATTRIBUTION.geckoterminal);
-    expect(html).not.toContain('data-fact-id="F-999"');
+    // Solana-RPC beside chain rows (F-005), not the CoinGecko string.
+    expect(html).toContain(ATTRIBUTION.solana_rpc);
+    const rows = html.split('data-testid="fact-row"').slice(1);
+    expect(rows[0]).toContain(ATTRIBUTION.coingecko_market);
+    expect(rows[1]).toContain(ATTRIBUTION.geckoterminal);
+    expect(rows[2]).toContain(ATTRIBUTION.coingecko_market);
+    expect(rows[4]).toContain(ATTRIBUTION.solana_rpc);
+    expect(rows[4]).not.toContain(ATTRIBUTION.coingecko_market);
+    expect(rows[5]).toContain(ATTRIBUTION.geckoterminal);
   });
 
   it('numbers render in tabular-nums mono (register trait)', async () => {
@@ -148,11 +178,11 @@ describe('CitationChip — disclosure with accessible name and copyable hash', (
 
 describe('MissingDataChips — §15 taxonomy chips and disclosures', () => {
   it('renders §15 codes as chips and optional-context absence as the fixed sentence', async () => {
-    const missing: MissingDataRecord[] = [
-      { code: 'NOT_RETURNED', subject: 'optional: attention context', detail: 'news feeds empty for the window' },
-      { code: 'STALE', subject: 'market 24h stats', detail: 'exceeded the freshness limit' },
+    const missing: MissingDataRecord[] = [{ code: 'STALE', subject: 'market 24h stats', detail: 'exceeded the freshness limit' }];
+    const optional: MissingDataRecord[] = [
+      { code: 'NOT_RETURNED', subject: 'attention context', detail: 'news feeds empty for the window' },
     ];
-    const html = await render(MissingDataChips, { missing });
+    const html = await render(MissingDataChips, { missing, optional });
     expect(html).toContain('NOT_RETURNED');
     expect(html).toContain('STALE');
     expect(html).toContain('No contemporaneous source was found in the acquired feeds.');

@@ -7,28 +7,30 @@
 import type { MissingDataRecord } from '../../lib/entities';
 
 interface Props {
+  /** Required-context records (Sufficiency.missing_required). */
   missing: MissingDataRecord[];
+  /** Optional-context records (Sufficiency.missing_optional); non-empty renders the fixed absence sentence. */
+  optional?: MissingDataRecord[];
   /** Authored in the data layer (em-dash ruling); rendered verbatim. */
   disclosures?: string[];
 }
 
-const { missing, disclosures = [] } = Astro.props;
+const { missing, optional = [], disclosures = [] } = Astro.props;
 const OPTIONAL_ABSENCE = 'No contemporaneous source was found in the acquired feeds.';
-const optionalAbsent = missing.some((m) => m.subject.startsWith('optional:') && m.code === 'NOT_RETURNED');
 // Chips come strictly from the §15 taxonomy — every record is a chip; the
 // optional-context absence additionally renders the fixed sentence below.
 ---
 
 <div class="flex flex-wrap items-start gap-2" data-testid="missing-data">
   {
-    optionalAbsent && (
+    optional.length > 0 && (
       <p class="text-2xs text-content-subtle" data-testid="optional-absence">
         {OPTIONAL_ABSENCE}
       </p>
     )
   }
   {
-    missing.map((m) => (
+    missing.concat(optional).map((m) => (
       <span
         class="inline-flex items-center gap-1 rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle"
         data-testid="missing-chip"
