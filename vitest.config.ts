@@ -16,9 +16,19 @@ export default defineConfig(
             include: [
               'scripts/**/*.test.mjs',
               'src/**/*.test.{ts,tsx}',
+              '!src/components/index/**',
               'tests/**/*.test.ts',
               '!tests/http/**',
             ],
+          },
+        },
+        {
+          // Task 54: React island components render through @testing-library/react
+          // in a DOM environment; everything else stays node.
+          test: {
+            name: 'island',
+            environment: 'jsdom',
+            include: ['src/components/index/**/*.test.{ts,tsx}'],
           },
         },
         {

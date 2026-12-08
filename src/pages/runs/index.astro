@@ -1,0 +1,24 @@
+---
+/* `GET /runs/` — the runs index island (Task 54; SPEC-FE §3 island register,
+ * SPEC-UIUX §17). The page reads the Task 42 index projection and hands it to
+ * the React island as SSR-serialized props; hydration adds the command menu,
+ * the sheet preview and URL-serialized triage. The island runtime bootstrap
+ * is the only inline script on the page; the middleware pins the island CSP
+ * register (`style-src 'self' 'unsafe-inline'` for Radix inline styles). */
+import '../../styles/tokens.css';
+import Base from '../../layouts/Base.astro';
+import RunsIndexIsland from '../../components/index/RunsIndexIsland';
+import { loadRunsIndex, servingDb } from '../../lib/public/load';
+
+const entries = await loadRunsIndex(await servingDb());
+---
+
+<Base title="Runs — TraceWhy">
+  <main class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8" data-testid="runs-index">
+    <h1 class="text-lg font-semibold text-content-emphasis">Runs</h1>
+    <p class="font-mono text-2xs text-content-muted">
+      last 50 runs, newest first · evidence permalinks at {'/runs/{run_id}/'}
+    </p>
+    <RunsIndexIsland client:load runs={entries} />
+  </main>
+</Base>
