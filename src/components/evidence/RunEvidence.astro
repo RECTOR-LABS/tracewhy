@@ -99,17 +99,21 @@ const STAGE_ORDER = [
 ] as const;
 const timestamps = run.stage_timestamps ?? {};
 // A quiet tick (no configured move) renders the full-length gray-blue strip;
-// its completed stages never read as a green success chain.
+// its completed stages never read as a green success chain. FAILED precedence:
+// a failed quiet run still terminates its strip with the FAILED token — the
+// quiet styling never hides a terminal failure (T53 carry, Task 55).
 const quietTick = graph.moveInterval === null;
+const failed = run.lifecycle === 'FAILED';
 const timelineStates = STAGE_ORDER.filter((stage) => stage in timestamps).map((stage, index, stages) => ({
   dim: stage,
-  token: quietTick
-    ? 'QUIET'
-    : run.lifecycle === 'FAILED' && index === stages.length - 1
+  token:
+    failed && index === stages.length - 1
       ? 'FAILED'
-      : run.lifecycle === 'SUCCEEDED'
-        ? 'SUCCEEDED'
-        : 'RUNNING',
+      : quietTick
+        ? 'QUIET'
+        : run.lifecycle === 'SUCCEEDED'
+          ? 'SUCCEEDED'
+          : 'RUNNING',
 }));
 
 /* FR-24: the manifest's attributions are the single source of truth; per-row
@@ -127,6 +131,21 @@ const attributionByFactId = Object.fromEntries(
     rowAttribution(manifest, graph.observations, observation, chainFactIds),
   ]),
 );
+
+/* Citation chips (SPEC-FE §4): endpoint + raw hash resolved per fact from the
+ * manifest's acquisition projection — the chip reveals where the number came
+ * from as a keyboard-reachable disclosure. Task 55 carry: the CitationChip
+ * component was implemented but never mounted; FactTable mounts it now. */
+const acquisitionByCallId = new Map(manifest.acquisitions.map((a) => [a.call_id, a]));
+const citationsByFactId: Record<string, { subject: string; endpoint?: string; rawHash?: string }> = {};
+for (const observation of graph.observations) {
+  const acquisition = acquisitionByCallId.get(observation.source_call_ids[0] ?? '');
+  citationsByFactId[observation.fact_id] = {
+    subject: observation.subject,
+    endpoint: acquisition?.endpoint,
+    rawHash: acquisition?.raw_sha256,
+  };
+}
 ---
 
 {
@@ -171,7 +190,11 @@ const attributionByFactId = Object.fromEntries(
       </figure>
     )
   }
-  <FactTable observations={graph.observations} attributionByFactId={attributionByFactId} />
+  <FactTable
+    observations={graph.observations}
+    attributionByFactId={attributionByFactId}
+    citationsByFactId={citationsByFactId}
+  />
   {graph.chainFacts.length > 0 && <ChainFacts facts={graph.chainFacts} attribution={attribution} />}
   <MissingDataChips
     missing={graph.sufficiency.missing_required}

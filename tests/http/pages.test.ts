@@ -1,0 +1,324 @@
+/**
+ * Task 55 — the §5 status matrix through real routes, over the §20 fixture
+ * bundle set (fresh move, quiet, replay, failure, failed quiet, demo profile,
+ * artifactless run), seeded into the harness's throwaway file database at a
+ * tick older than every other suite's fixtures (id prefix 0e…) so runs-index
+ * ordering stays untouched. Pins, end to end over the live built server:
+ *
+ * - failure states render no explanatory note; quiet renders zero hypothesis
+ *   cards; the replay banner renders on replay and only on replay;
+ * - the demo badge renders only on demo-profile runs;
+ * - delivery: quiet/replay render `NOT_SENT`, never `SENT`; a FAILED delivery
+ *   never changes verdict, lifecycle or note body and carries no causal
+ *   language (T53 carry, Task 55);
+ * - a failed quiet run still terminates its timeline strip with FAILED — the
+ *   quiet styling never hides a terminal failure (T53 carry, Task 55);
+ * - a known run with a missing bundle renders the designed fail-closed 503
+ *   state, never a bare 500 or partial evidence (T53 carry, Task 55);
+ * - regenerating the `delivery` projection never invalidates the manifest
+ *   chain: `manifest.json` stays byte-identical while the page's delivery
+ *   row and ETag follow the mutable projection (§17);
+ * - hash fidelity (SPEC-FE §1.3/§199): every rendered `data-fact-id` resolves
+ *   in the graph and the rendered string equals the graph's decimal string,
+ *   byte-for-byte; attribution renders only from the manifest.
+ */
+
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+
+import { canonicalJson, rawHash } from '../../src/lib/canonical';
+import { migrate, openDb } from '../../src/lib/db/client';
+import { fetchPage, harnessDbUrl } from './harness';
+import {
+  task55Delivery,
+  task55Graph,
+  task55Manifest,
+  task55Note,
+  task55SeedArtifact,
+  task55SeedRun,
+  TASK55_SPARKLINE,
+} from './task55-fixtures';
+
+const RUN_MOVE = '0e000000-0000-4000-8000-0000000000b1'; // fresh move, SENT delivery
+const RUN_QUIET = '0e000000-0000-4000-8000-0000000000b2'; // quiet, NO delivery artifact
+const RUN_REPLAY = '0e000000-0000-4000-8000-0000000000b3'; // replay of RUN_MOVE, NOT_SENT
+const RUN_FAILED_QUIET = '0e000000-0000-4000-8000-0000000000b4'; // quiet graph, FAILED run, FAILED delivery
+const RUN_DEMO = '0e000000-0000-4000-8000-0000000000b5'; // demo profile
+const RUN_ARTIFACTLESS = '0e000000-0000-4000-8000-0000000000b6'; // run row only — fail-closed
+const RUN_FAILURE = '0e000000-0000-4000-8000-0000000000b7'; // terminal failure
+
+let closeDb: (() => Promise<void>) | undefined;
+
+beforeAll(async () => {
+  const db = await openDb({ url: harnessDbUrl() });
+  closeDb = async () => {
+    await db.close();
+  };
+  await migrate(db);
+  await task55SeedRun(db, { runId: RUN_MOVE, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', withStages: true });
+  await task55SeedRun(db, { runId: RUN_QUIET, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', withStages: true });
+  await task55SeedRun(db, {
+    runId: RUN_REPLAY,
+    lifecycle: 'SUCCEEDED',
+    verdict: 'CONTEXT_SUFFICIENT',
+    mode: 'REPLAY',
+    replayOf: RUN_MOVE,
+    withStages: true,
+  });
+  await task55SeedRun(db, {
+    runId: RUN_FAILED_QUIET,
+    lifecycle: 'FAILED',
+    terminalFailure: 'INTERNAL_ERROR',
+    verdict: 'CONTEXT_SUFFICIENT',
+    withStages: true,
+  });
+  await task55SeedRun(db, {
+    runId: RUN_DEMO,
+    lifecycle: 'SUCCEEDED',
+    verdict: 'CONTEXT_SUFFICIENT',
+    profile: 'demo',
+    withStages: true,
+  });
+  await task55SeedRun(db, { runId: RUN_ARTIFACTLESS, lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT' });
+  await task55SeedRun(db, {
+    runId: RUN_FAILURE,
+    lifecycle: 'FAILED',
+    terminalFailure: 'DEPENDENCY_UNAVAILABLE',
+    verdict: 'NOT_EVALUATED',
+  });
+
+  for (const [runId, kind, verdict] of [
+    [RUN_MOVE, 'move', 'CONTEXT_SUFFICIENT'],
+    [RUN_QUIET, 'quiet', 'CONTEXT_SUFFICIENT'],
+    [RUN_REPLAY, 'move', 'CONTEXT_SUFFICIENT'],
+    [RUN_FAILED_QUIET, 'quiet', 'CONTEXT_SUFFICIENT'],
+    [RUN_DEMO, 'move', 'CONTEXT_SUFFICIENT'],
+    [RUN_FAILURE, 'failure', 'NOT_EVALUATED'],
+  ] as const) {
+    const mode = runId === RUN_REPLAY ? 'REPLAY' : 'LIVE';
+    const profile = runId === RUN_DEMO ? 'demo' : 'production';
+    await task55SeedArtifact(
+      db,
+      runId,
+      'manifest',
+      new TextEncoder().encode(canonicalJson(task55Manifest({ runId, verdict, mode, kind, profile }))),
+    );
+    await task55SeedArtifact(db, runId, 'graph', new TextEncoder().encode(canonicalJson(task55Graph(runId, kind))));
+    await task55SeedArtifact(db, runId, 'note', new TextEncoder().encode(canonicalJson(task55Note(runId, kind))));
+    if (kind === 'move') await task55SeedArtifact(db, runId, 'sparkline', TASK55_SPARKLINE);
+  }
+  await task55SeedArtifact(db, RUN_MOVE, 'delivery', task55Delivery(RUN_MOVE, 'SENT', null));
+  await task55SeedArtifact(db, RUN_REPLAY, 'delivery', task55Delivery(RUN_REPLAY, 'NOT_SENT', null));
+  await task55SeedArtifact(
+    db,
+    RUN_FAILED_QUIET,
+    'delivery',
+    task55Delivery(RUN_FAILED_QUIET, 'FAILED', 'TELEGRAM_HTTP_502'),
+  );
+});
+
+afterAll(async () => {
+  // The demo-profile fixture must not outlive this suite: scheduler.test
+  // asserts exactly one demo run in the shared harness database.
+  const db = await openDb({ url: harnessDbUrl() });
+  try {
+    await db.execute({ sql: 'DELETE FROM public_artifacts WHERE run_id = ?', args: [RUN_DEMO] });
+    await db.execute({ sql: 'DELETE FROM runs WHERE run_id = ?', args: [RUN_DEMO] });
+  } finally {
+    await db.close();
+  }
+  await closeDb?.();
+});
+
+async function body(path: string, status = 200): Promise<string> {
+  const response = await fetchPage(path);
+  expect(response.status, path).toBe(status);
+  return response.text();
+}
+
+describe('§5 matrix through real routes (Task 55)', () => {
+  it('failure states render no explanatory note: one status sentence, no hypothesis cards, the operational panel', async () => {
+    const html = await body(`/runs/${RUN_FAILURE}/`);
+    expect((html.match(/data-testid="note-sentence"/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('data-testid="hypothesis-cards"');
+    expect(html).not.toContain('data-testid="unknown-quiet-card"');
+    expect(html).toContain('data-testid="status-panel"');
+    expect(html).toContain('data-testid="panel-no-note"');
+    expect(html).toContain('No evidence-based explanatory note exists for this run.');
+  });
+
+  it('quiet renders zero hypothesis cards', async () => {
+    const html = await body(`/runs/${RUN_QUIET}/`);
+    expect(html).not.toContain('data-testid="hypothesis-card"');
+    expect(html).not.toContain('data-testid="hypothesis-cards"');
+    expect(html).not.toContain('data-testid="unknown-quiet-card"');
+  });
+
+  it('the replay banner renders on replay and only on replay', async () => {
+    const replay = await body(`/runs/${RUN_REPLAY}/`);
+    expect(replay).toContain('data-testid="banner-replay"');
+    expect(replay).toContain('role="note"');
+    expect(replay).toContain('border-replay');
+    for (const live of [RUN_MOVE, RUN_QUIET, RUN_FAILURE]) {
+      const html = await body(`/runs/${live}/`);
+      expect(html, live).not.toContain('data-testid="banner-replay"');
+    }
+  });
+
+  it('the demo badge renders only on demo-profile runs', async () => {
+    const demo = await body(`/runs/${RUN_DEMO}/`);
+    expect(demo).toContain('data-testid="banner-demo"');
+    expect(demo).toContain('DEMO SCHEDULE');
+    for (const production of [RUN_MOVE, RUN_QUIET, RUN_FAILURE]) {
+      const html = await body(`/runs/${production}/`);
+      expect(html, production).not.toContain('data-testid="banner-demo"');
+    }
+  });
+
+  it('quiet and replay delivery rows read NOT_SENT, never SENT', async () => {
+    const quiet = await body(`/runs/${RUN_QUIET}/`);
+    const replay = await body(`/runs/${RUN_REPLAY}/`);
+    for (const [html, name] of [
+      [quiet, 'quiet'],
+      [replay, 'replay'],
+    ] as const) {
+      const row = html.slice(
+        html.indexOf('data-testid="delivery-row"'),
+        html.indexOf('data-testid="provenance-footer"'),
+      );
+      expect(row, name).toContain('data-delivery-status="NOT_SENT"');
+      expect(row, name).not.toContain('data-delivery-status="SENT"');
+      expect(row, name).toContain('no push trigger (quiet tick / replay)');
+    }
+  });
+
+  it('a FAILED delivery never changes verdict, lifecycle or note body, and carries no causal language', async () => {
+    const html = await body(`/runs/${RUN_FAILED_QUIET}/`);
+    expect(html).toContain(`<title>${RUN_FAILED_QUIET} — CONTEXT_SUFFICIENT</title>`);
+    expect(html).toContain('data-testid="status-panel"');
+    expect(html).toContain('Run lifecycle FAILED'); // the operational panel states the lifecycle
+    const row = html.slice(
+      html.indexOf('data-testid="delivery-row"'),
+      html.indexOf('data-testid="provenance-footer"'),
+    );
+    expect(row).toContain('data-delivery-status="FAILED"');
+    expect(row).toContain('TELEGRAM_HTTP_502');
+    // No causal language: the failure reason is an opaque token, and the
+    // delivery zone adds no because/cause/due-to prose.
+    expect(row).not.toMatch(/because|caused by|due to/i);
+    const noteZone = html.slice(html.indexOf('data-testid="note-body"'), html.indexOf('data-testid="fact-table"'));
+    expect(noteZone).toContain('no configured move was found in closed candles');
+  });
+
+  it('a failed quiet run terminates its timeline strip with FAILED — quiet never hides a terminal failure', async () => {
+    const html = await body(`/runs/${RUN_FAILED_QUIET}/`);
+    expect(html).toContain('data-token="FAILED"');
+    expect(html).toContain('data-terminated="true"');
+    expect(html).toContain('data-testid="timeline-terminated"');
+    // The pre-carry bug: quietTick precedence produced data-quiet="true" here.
+    expect(html).not.toContain('data-quiet="true"');
+    const quiet = await body(`/runs/${RUN_QUIET}/`);
+    expect(quiet).toContain('data-quiet="true"'); // healthy quiet strips stay quiet
+  });
+
+  it('a known run with a missing bundle renders the designed fail-closed 503, not a 500 or partial evidence', async () => {
+    for (const path of [`/runs/${RUN_ARTIFACTLESS}/`, `/runs/${RUN_ARTIFACTLESS}/print`]) {
+      const html = await body(path, 503);
+      expect(html).toContain('data-testid="bundle-unavailable"');
+      expect(html).toContain('role="note"');
+      expect(html).toContain('The evidence bundle for this run is unavailable');
+      // Fail closed: no evidence markup of any zone leaks onto the page.
+      expect(html).not.toContain('data-testid="note-body"');
+      expect(html).not.toContain('data-testid="fact-table"');
+      expect(html).not.toContain('data-testid="verdict-strip"');
+      expect(html).not.toMatch(/<script/i);
+    }
+  });
+
+  it('regenerating the delivery projection never invalidates the manifest chain', async () => {
+    const db = await openDb({ url: harnessDbUrl() });
+    try {
+      const manifestBefore = await body(`/runs/${RUN_MOVE}/manifest.json`);
+      const first = await fetchPage(`/runs/${RUN_MOVE}/`);
+      const oldEtag = first.headers.get('etag');
+      expect(oldEtag).toBeTruthy();
+      // Regenerate the mutable delivery projection: SENT → PENDING.
+      const pending = task55Delivery(RUN_MOVE, 'PENDING', null);
+      await db.execute({
+        sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+        args: [pending, rawHash(pending), RUN_MOVE, 'delivery'],
+      });
+      try {
+        const manifestAfter = await body(`/runs/${RUN_MOVE}/manifest.json`);
+        expect(manifestAfter).toBe(manifestBefore); // immutable chain, byte-for-byte
+        const second = await fetchPage(`/runs/${RUN_MOVE}/`);
+        expect(second.headers.get('etag')).not.toBe(oldEtag); // the page follows the projection
+        const html = await second.text();
+        expect(html).toContain('data-delivery-status="PENDING"');
+      } finally {
+        const sent = task55Delivery(RUN_MOVE, 'SENT', null);
+        await db.execute({
+          sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+          args: [sent, rawHash(sent), RUN_MOVE, 'delivery'],
+        });
+      }
+    } finally {
+      await db.close();
+    }
+  });
+
+  it('hash fidelity: every rendered data-fact-id resolves in the graph, byte-for-byte (§199)', async () => {
+    const html = await body(`/runs/${RUN_MOVE}/`);
+    const graph = task55Graph(RUN_MOVE, 'move') as { observations: Array<{ fact_id: string; value: string; unit: string }> };
+    const byId = new Map(graph.observations.map((o) => [o.fact_id, o]));
+    const rendered = [...html.matchAll(/data-fact-id="([^"]+)"[^>]*>([^<]*)</g)]
+      // Only value-bearing spans carry a rendered number; id-anchor wraps
+      // (chain-fact slots, hypothesis links) render the fact id itself.
+      .filter((m) => /^-?\d/.test(m[2]!))
+      .map((m) => [m[1]!, m[2]!] as const);
+    expect(rendered.length).toBeGreaterThan(0);
+    for (const [factId, text] of rendered) {
+      const observation = byId.get(factId);
+      expect(observation, `${factId} must resolve to a graph observation`).toBeDefined();
+      // Byte-for-byte decimal; the sparkline may append the unit in the same
+      // text node (publisher-generated SVG, still the graph's string).
+      expect(
+        text === observation!.value || text === observation!.value + observation!.unit,
+        `${factId} rendered string must equal the graph decimal string`,
+      ).toBe(true);
+    }
+    // The sparkline's inlined fact wrap participates on the same terms.
+    expect(html).toContain('data-fact-id="F-move-return"');
+  });
+
+  it('attribution renders only from the manifest: tampering the manifest changes the render', async () => {
+    const before = await body(`/runs/${RUN_MOVE}/`);
+    expect(before).toContain('Market figures derived from CoinGecko OHLCV via the /range endpoint.');
+    const db = await openDb({ url: harnessDbUrl() });
+    try {
+      const manifest = task55Manifest({ runId: RUN_MOVE, verdict: 'CONTEXT_SUFFICIENT', mode: 'LIVE', kind: 'move' }) as {
+        attributions: Record<string, string>;
+      };
+      manifest.attributions.coingecko_market = 'TASK55 TAMPERED ATTRIBUTION PROBE';
+      const bytes = new TextEncoder().encode(canonicalJson(manifest));
+      await db.execute({
+        sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+        args: [bytes, rawHash(bytes), RUN_MOVE, 'manifest'],
+      });
+      try {
+        const after = await body(`/runs/${RUN_MOVE}/`);
+        expect(after).toContain('TASK55 TAMPERED ATTRIBUTION PROBE');
+        expect(after).not.toContain('Market figures derived from CoinGecko OHLCV via the /range endpoint.');
+      } finally {
+        const original = new TextEncoder().encode(
+          canonicalJson(task55Manifest({ runId: RUN_MOVE, verdict: 'CONTEXT_SUFFICIENT', mode: 'LIVE', kind: 'move' })),
+        );
+        await db.execute({
+          sql: 'UPDATE public_artifacts SET bytes = ?, sha256 = ? WHERE run_id = ? AND artifact_kind = ?',
+          args: [original, rawHash(original), RUN_MOVE, 'manifest'],
+        });
+      }
+    } finally {
+      await db.close();
+    }
+  });
+});

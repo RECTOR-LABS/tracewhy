@@ -19,6 +19,8 @@ export default defineConfig(
               '!src/components/index/**',
               'tests/**/*.test.ts',
               '!tests/http/**',
+              // Task 55: tests/a11y runs under the Playwright runner, not vitest.
+              '!tests/a11y/**',
             ],
           },
         },

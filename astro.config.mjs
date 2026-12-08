@@ -33,5 +33,12 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // Task 55: Vite's default inlines small woff2/woff faces as `data:`
+      // URLs inside the stylesheet — `data:` fonts violate `font-src 'self'`
+      // and log CSP violations on the island register. All faces must stay
+      // self-hosted files under /_astro/ (the §3 register contract).
+      assetsInlineLimit: 0,
+    },
   },
 });

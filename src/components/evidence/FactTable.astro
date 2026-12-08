@@ -7,14 +7,18 @@
  * attributionFor) and render beside the matching derived-data block — never
  * authored here. Zero-JS register. */
 import type { Observation } from '../../lib/entities';
+import CitationChip from './CitationChip.astro';
 
 interface Props {
   observations: Observation[];
   /** Per-row attribution strings, resolved by the data layer (FR-24). */
   attributionByFactId: Record<string, string>;
+  /** Per-fact citation payload (endpoint + raw hash), resolved by the data
+   * layer from the manifest's acquisition projection (SPEC-FE §4). */
+  citationsByFactId?: Record<string, { subject: string; endpoint?: string; rawHash?: string }>;
 }
 
-const { observations, attributionByFactId } = Astro.props;
+const { observations, attributionByFactId, citationsByFactId = {} } = Astro.props;
 
 /**
  * FR-24 block rule: the attribution string beside each row arrives
@@ -53,6 +57,17 @@ const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
             <td class="px-2 py-2 text-right align-top">
               <span class="font-mono tabular-nums text-content-emphasis" data-fact-id={o.fact_id}>{o.value}</span>
               {o.unit && <span class="ml-1 text-2xs text-content-subtle">{o.unit}</span>}
+              {citationsByFactId[o.fact_id] && (
+                <span class="mt-1 block">
+                  <CitationChip
+                    factId={o.fact_id}
+                    subject={citationsByFactId[o.fact_id]!.subject}
+                    endpoint={citationsByFactId[o.fact_id]!.endpoint}
+                    rawHash={citationsByFactId[o.fact_id]!.rawHash}
+                    rawHashShort={(citationsByFactId[o.fact_id]!.rawHash ?? o.fact_id).slice(0, 8)}
+                  />
+                </span>
+              )}
             </td>
             <td class="px-2 py-2 align-top font-mono text-2xs tabular-nums text-content-subtle">
               {o.window_start && (

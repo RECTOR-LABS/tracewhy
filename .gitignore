@@ -20,3 +20,8 @@ coverage/
 
 # SDD lane worktrees (implementation-plan execution)
 .worktrees/
+
+# Task 55 browser suite artifacts
+.tracewhy-axe.db*
+test-results/
+playwright-report/
