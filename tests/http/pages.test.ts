@@ -40,6 +40,7 @@ import {
   task55Note,
   task55SeedArtifact,
   task55SeedRun,
+  task55Sha,
   TASK55_SPARKLINE,
 } from './task55-fixtures';
 
@@ -413,6 +414,42 @@ describe('§5 matrix through real routes (Task 55)', () => {
     const print = await body(`/runs/${RUN_MOVE}/print`);
     expect(print).toMatch(/<details data-testid="config-disclosure" open/);
     expect(html).not.toMatch(/<script/i);
+  });
+
+  it('the print route renders every disclosure open with hashes intact', async () => {
+    const print = await body(`/runs/${RUN_MOVE}/print`);
+    // SPEC-FE §7: citation permalinks leave with hashes intact, zero client JS
+    // — every disclosure server-renders with the `open` attribute.
+    for (const testId of ['config-disclosure', 'provenance-disclosure', 'acquisition-disclosure']) {
+      expect(
+        print.match(new RegExp(`<details data-testid="${testId}" open`)),
+        `${testId} renders open on the print route`,
+      ).toBeTruthy();
+    }
+    // Full hashes, never truncated in the print HTML (config hash lives inside
+    // the config disclosure; run/graph/note/manifest hashes in the footer).
+    const manifest = task55Manifest({ runId: RUN_MOVE, verdict: 'CONTEXT_SUFFICIENT', mode: 'LIVE', kind: 'move' }) as {
+      run_hash: string;
+      graph_hash: string;
+      note_hash: string;
+      config_hash: string;
+      stored_keys: { manifest: string };
+    };
+    for (const hash of [
+      manifest.run_hash,
+      manifest.graph_hash,
+      manifest.note_hash,
+      manifest.config_hash,
+      manifest.stored_keys.manifest,
+    ]) {
+      expect(print).toContain(hash);
+    }
+    // A citation chip's full raw hash (never truncated in the code element).
+    expect(print).toContain(task55Sha('raw-1'));
+    // Zero client JS and zero inline styling on the print surface.
+    expect(print).not.toMatch(/<script/i);
+    expect(print).not.toMatch(/<style/i);
+    expect(print).not.toMatch(/style=/i);
   });
 
   it('no enum code string renders in the run permalink\u2019s layer-1 visible text', async () => {
