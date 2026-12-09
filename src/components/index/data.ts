@@ -106,3 +106,53 @@ export function matchesFilter(entry: RunsIndexEntry, filter: FilterState): boole
 export function applyFilter(entries: RunsIndexEntry[], filter: FilterState): RunsIndexEntry[] {
   return entries.filter((entry) => matchesFilter(entry, filter));
 }
+
+/* ---------------------------------------------------------------------------
+ * Reader-first (Task 5): the plain one-liner per run.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Plain layer-1 phrase per terminal-failure code, local to the island
+ * project (the island must not import `.astro`-coupled modules — plan
+ * boundary decision). Keyed by the projection's `terminal_failure` union,
+ * which `RunsIndexEntrySchema` derives from `TerminalFailure.optional()`,
+ * so the record is compile-time exhaustive over every code the index can
+ * show; wording mirrors the §12 table in the evidence module.
+ */
+const PLAIN_PHRASES: Record<NonNullable<RunsIndexEntry['terminal_failure']>, string> = {
+  IDENTITY_MISMATCH: 'provider identity disagreed with the pre-registered target',
+  POOL_UNSUPPORTED: 'the pre-registered pool was not offered by the provider',
+  STALE_DATA: 'required data exceeded its freshness limit',
+  COVERAGE_INSUFFICIENT: 'candle coverage was incomplete',
+  THIN_LIQUIDITY: 'pool liquidity is below the configured floor',
+  RPC_UNVERIFIED: 'independent onchain verification unavailable',
+  DEPENDENCY_UNAVAILABLE: 'market data provider unavailable',
+  INTERNAL_ERROR: 'an internal error occurred',
+};
+
+/**
+ * One plain sentence per run — the index row's only outcome surface
+ * (reader-first Task 5; replaces the `verdict: {enum}` line). Composed from
+ * the entry's existing fields only. The §22 delivery rule makes a LIVE
+ * sufficient run that never qualified for a push a quiet tick: pushes fire
+ * only on move/failure runs. A REPLAY run never reads quiet — every
+ * non-RUNNING line carries the recorded-evidence framing.
+ */
+export function runOneLiner(entry: RunsIndexEntry): string {
+  if (entry.lifecycle === 'RUNNING') return 'Run in progress.';
+  let line: string;
+  if (entry.lifecycle === 'FAILED') {
+    line = entry.terminal_failure
+      ? `Failed — ${PLAIN_PHRASES[entry.terminal_failure]}.`
+      : 'Failed — stopped before publishing a note.';
+  } else if (entry.sufficiency_verdict === 'NOT_EVALUATED') {
+    line = 'Stopped before a verdict — no explanatory note.';
+  } else if (entry.sufficiency_verdict === 'INSUFFICIENT_EVIDENCE') {
+    line = 'Insufficient evidence — status note only.';
+  } else if (entry.delivery_status === 'NOT_SENT') {
+    line = 'Quiet tick — no configured move; baseline published.';
+  } else {
+    line = 'Configured move found — evidence note published; the cause is left open.';
+  }
+  return entry.mode === 'REPLAY' ? `Replay — recorded evidence, not live. ${line}` : line;
+}
