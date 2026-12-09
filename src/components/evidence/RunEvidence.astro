@@ -215,6 +215,7 @@ for (const observation of graph.observations) {
     observations={graph.observations}
     attributionByFactId={attributionByFactId}
     citationsByFactId={citationsByFactId}
+    citationsOpen={disclosuresOpen}
   />
   {graph.chainFacts.length > 0 && <ChainFacts facts={graph.chainFacts} attribution={attribution} />}
   <MissingDataChips

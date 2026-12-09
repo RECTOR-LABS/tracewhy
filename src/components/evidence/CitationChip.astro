@@ -9,11 +9,13 @@ interface Props {
   endpoint?: string;
   rawHash?: string;
   rawHashShort: string;
+  /** Rendered open (print route); closed by default elsewhere. */
+  open?: boolean;
 }
 
 import { sourceLabel } from './status';
 
-const { factId, subject, endpoint, rawHash, rawHashShort } = Astro.props;
+const { factId, subject, endpoint, rawHash, rawHashShort, open } = Astro.props;
 const labelSubject = subject ?? endpoint ?? factId;
 const fullHash = rawHash ?? rawHashShort;
 /* Reader-first: the closed chip reads a short source label (mono → sans); the
@@ -21,7 +23,7 @@ const fullHash = rawHash ?? rawHashShort;
  * full accessible name (outside the enum-scan scope). */
 ---
 
-<details class="inline-block" aria-label={`fact ${factId}, ${labelSubject}, raw hash ${rawHashShort}`} data-testid="citation-chip">
+<details class="inline-block" aria-label={`fact ${factId}, ${labelSubject}, raw hash ${rawHashShort}`} data-testid="citation-chip" {...(open ? { open: true } : {})}>
   <summary class="cursor-pointer list-none rounded-full border border-border-default bg-bg-emphasis px-2 py-0.5 font-sans text-2xs text-content-subtle hover:text-content-emphasis">
     {sourceLabel(endpoint, subject)}
   </summary>

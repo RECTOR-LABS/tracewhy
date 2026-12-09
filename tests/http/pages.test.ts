@@ -426,6 +426,14 @@ describe('§5 matrix through real routes (Task 55)', () => {
         `${testId} renders open on the print route`,
       ).toBeTruthy();
     }
+    // Citation chips are their own <details> (class/aria-first tag order, so
+    // not covered by the loop above) — every chip must render open or print
+    // hides the hash it carries.
+    const chipTags = print.match(/<details[^>]*data-testid="citation-chip"[^>]*>/g) ?? [];
+    expect(chipTags.length, 'citation chips rendered on print').toBeGreaterThan(0);
+    for (const tag of chipTags) {
+      expect(tag, 'citation chip renders open on the print route').toMatch(/\sopen(?=[\s>])/);
+    }
     // Full hashes, never truncated in the print HTML (config hash lives inside
     // the config disclosure; run/graph/note/manifest hashes in the footer).
     const manifest = task55Manifest({ runId: RUN_MOVE, verdict: 'CONTEXT_SUFFICIENT', mode: 'LIVE', kind: 'move' }) as {
