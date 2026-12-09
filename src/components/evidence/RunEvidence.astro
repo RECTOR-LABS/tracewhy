@@ -40,9 +40,11 @@ interface Props {
   delivery: DeliveryProjection;
   /** Publisher-generated sparkline SVG, inlined verbatim when present. */
   sparklineSvg: string | null;
+  /** Print route renders disclosures open — printed output cannot expand a closed `<details>`. */
+  configOpen?: boolean;
 }
 
-const { run, manifest, graph, note, delivery, sparklineSvg } = Astro.props;
+const { run, manifest, graph, note, delivery, sparklineSvg, configOpen } = Astro.props;
 
 const target = loadTargetConfig(run.profile);
 const schedule =
@@ -180,8 +182,8 @@ for (const observation of graph.observations) {
     sourcesMissing={graph.sufficiency.missing_optional.length > 0}
   />
   {timelineStates.length > 0 && <RunTimelineStrip states={timelineStates} />}
-  <div class="flex flex-col gap-3 md:items-start">
-    <ConfigPanel config={config} summary={configSummary} />
+  <div class="flex flex-col gap-3 md:flex-row md:items-start">
+    <ConfigPanel config={config} summary={configSummary} open={configOpen} />
   </div>
   {run.terminal_failure && (
     <StatusPanel

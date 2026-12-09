@@ -400,9 +400,11 @@ describe('§5 matrix through real routes (Task 55)', () => {
     expect(layer1).not.toContain('config_hash');
     const disclosure = zone.slice(zone.indexOf('data-testid="config-disclosure"'));
     expect(disclosure).toContain('config_hash');
-    // Native details, closed by default (no client JS).
+    // Native details, closed by default (no client JS); print route renders it open.
     expect(zone).toMatch(/<details data-testid="config-disclosure">/);
     expect(zone).not.toMatch(/<details[^>]*open[^>]*data-testid="config-disclosure"/);
+    const print = await body(`/runs/${RUN_MOVE}/print`);
+    expect(print).toMatch(/<details data-testid="config-disclosure" open/);
     expect(html).not.toMatch(/<script/i);
   });
 

@@ -21,18 +21,20 @@ interface Props {
   config: ConfigPanelData;
   /** Layer-1 summary sentence (composed in RunEvidence): `Watching …; checked ….` */
   summary: string;
+  /** Forwarded to Disclosure — print route renders it open. */
+  open?: boolean;
 }
 
 import Disclosure from './Disclosure.astro';
 
-const { config, summary } = Astro.props;
+const { config, summary, open } = Astro.props;
 const hashShort = config.configHash.slice(0, 8);
 ---
 
 <section class="rounded-lg border border-border-subtle bg-bg-subtle px-4 py-3" data-testid="config-panel">
   <h2 class="text-xs font-semibold text-content-subtle">Run configuration</h2>
   <p class="mt-1 text-xs text-content-default" data-testid="config-summary">{summary}</p>
-  <Disclosure label="Run configuration — full fields and config_hash" testId="config-disclosure">
+  <Disclosure label="Run configuration — full fields and config_hash" testId="config-disclosure" open={open}>
     <dl class="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-2xs">
     <dt class="font-mono text-content-muted">coin</dt>
     <dd class="font-mono text-content-default" data-testid="config-coin">{config.coinId}</dd>
