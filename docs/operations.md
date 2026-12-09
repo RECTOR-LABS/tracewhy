@@ -30,7 +30,7 @@ the recorded migration fallback only if cron deployment fails):
 
 | Path | Schedule | Purpose |
 | --- | --- | --- |
-| `/api/scheduler/tick` | `0,15,30,45 * * * *` | the production tick: due tick from DB time, restart repair, missed-tick summary, one run |
+| `/api/scheduler/tick` | `0 0,8,16 * * *` (every 8 hours, 00:00/08:00/16:00 UTC — 2026-12-09 RECTOR directive) | the production tick: due tick from DB time, restart repair, missed-tick summary, one run |
 | `/api/delivery/sweep` | `* * * * *` | delivery retry sweep (route lands in Task 44) |
 | `/api/telemetry/lag-refresh` | `0 6 * * *` | daily field-group lag sampling + percentile/telemetry refresh |
 
@@ -76,7 +76,7 @@ via `dbNow`; database time is authoritative):
 2. **Missed-tick summary** (`markMissedTicks`): boundaries since
    `last_completed_tick` without a run get one `skipped_ticks` row each.
    They are never replayed as fresh analyses.
-3. **Due tick**: the quarter-hour anchor at or just before DB time; the tick
+3. **Due tick**: the 8-hour anchor (00:00/08:00/16:00 UTC) at or just before DB time; the tick
    key is `tracewhy:v1:jup:{scheduled_at}`. The route never accepts a tick
    instant from the request, so a caller cannot replay a summarized tick.
 4. **Run creation** (`createRun`) and the target lease are one transaction:

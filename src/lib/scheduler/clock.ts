@@ -4,8 +4,9 @@
  * - `Clock` / `SystemClock` / `FakeClock` — the time seam: production reads
  *   the host instant; tests drive deterministic instants. Every scheduled
  *   decision compares instants through this seam.
- * - `computeNextTick` — the production schedule is the 15-minute UTC anchor
- *   set :00/:15/:30/:45; the demo profile advances 60 s per manual trigger.
+ * - `computeNextTick` — the production schedule is the 8-hour UTC anchor set
+ *   00:00/08:00/16:00 (2026-12-09 RECTOR directive); the demo profile
+ *   advances 60 s per manual trigger.
  * - `dbNow` — **database time is authoritative for scheduling** (§5); host
  *   time is diagnostics only. All lease expiries and due-tick decisions read
  *   the DB connection's clock through this function or a `Clock` the caller
@@ -53,7 +54,7 @@ export class FakeClock implements Clock {
   }
 }
 
-export const PRODUCTION_TICK_INTERVAL_MS = 15 * 60 * 1000;
+export const PRODUCTION_TICK_INTERVAL_MS = 8 * 60 * 60 * 1000;
 /** Human description of the LIVE production schedule (display only — never
  * used for scheduling math). Update this line alongside
  * PRODUCTION_TICK_INTERVAL_MS whenever the live cadence changes. */
@@ -61,8 +62,9 @@ export const PRODUCTION_TICK_DESCRIPTION = 'every 8 hours (00:00/08:00/16:00 UTC
 const DEMO_ADVANCE_MS = 60 * 1000;
 
 /**
- * The next tick instant after `now`. Production: the next :00/:15/:30/:45 UTC
- * anchor, strictly after `now` (an exact anchor instant yields the following
+ * The next tick instant after `now`. Production: the next 00:00/08:00/16:00 UTC
+ * anchor (every 8 hours, per the 2026-12-09 RECTOR directive — OpenRouter cost
+ * control during the hackathon window), strictly after `now` (an exact anchor instant yields the following
  * anchor — the tick at `now` itself belongs to the invocation that computed
  * it). Demo: `now + 60 s`. UTC anchor alignment falls out of epoch arithmetic:
  * the epoch is itself an anchor instant.

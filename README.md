@@ -124,7 +124,7 @@ Pre-registered target (Day 1 re-verifies all of it against live responses before
 | Pool | `C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg` (JUP/SOL, Meteora DLMM) |
 | Expected pool program owner | `LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo` |
 | Expected mint program owner | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` |
-| Production schedule | Every 15 minutes at :00/:15/:30/:45 UTC; every tick publishes |
+| Production schedule | Every 8 hours (00:00/08:00/16:00 UTC) per the 2026-12-09 RECTOR directive; every tick publishes |
 
 A run can only become `CONTEXT_SUFFICIENT` when identity, pool ownership, raw reserves, and supply verification all pass at a recorded context slot. RPC null accounts, wrong owners, decode failures, provider disagreement, or slot staleness set `RPC_UNVERIFIED` and block any evidence-based note.
 
@@ -158,7 +158,7 @@ The implementation must expose exactly these commands (canonical names fixed her
 
 ```sh
 # Fresh autonomous run — prints the config hash before doing anything else.
-tracewhy run --profile production      # 15-minute cadence; every tick publishes
+tracewhy run --profile production      # every-8-hours cadence (00:00/08:00/16:00 UTC); every tick publishes
 tracewhy run --profile demo            # DEMO SCHEDULE: 60-second ticks, visibly labelled (invoked via the authenticated manual tick-trigger route)
 
 # Replay a recorded live-run bundle — no network access, hash equality required.

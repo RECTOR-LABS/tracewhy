@@ -175,7 +175,7 @@ Goal set, in priority order:
 | No trade execution, signing, funded swaps, Squads, multisig, signing Blinks | KEEP-OUT (permanent) | Track FAQ sanctions research agents; execution is LPVerdict's lane; FalseFill's custody risk stays parked; neutrality is the moat. Never promote |
 | No screener/portfolio/wallet/dashboard | KEEP-OUT (permanent) | Saturated landscape; dilutes the evidence-boundary identity |
 | Publication with no external serving or notification | RE-TIERED (slice) | Slice now includes Telegram-only post-publication push (SPEC-BE §22; ADR-9). v1 PROMOTE: hosted archive + multi-channel push under the material-evidence dedupe; judge artifact unchanged |
-| Fixed 15-minute cadence, single trigger type | HACKATHON-ONLY | v1 PROMOTE: per-target cadence/thresholds in `TargetConfig` + `on_demand` trigger; classifier untouched; `DEMO SCHEDULE` never ships to production config |
+| Fixed 8-hour cadence (00:00/08:00/16:00 UTC; 2026-12-09 RECTOR directive, was 15-minute), single trigger type | HACKATHON-ONLY | v1 PROMOTE: per-target cadence/thresholds in `TargetConfig` + `on_demand` trigger; classifier untouched; `DEMO SCHEDULE` never ships to production config |
 | Plain REST polling only | HACKATHON-ONLY (slice) | REST stays the evidence plane (hashable raw bytes); v1 PROMOTE a bounded, recorded, hash-chained WS trade supplement per G12; load-bearing candles stay REST |
 | Sentence library sized for one token | HACKATHON-ONLY | v1 PROMOTE: expanded library + constrained multi-section notes; the selection-only mechanism is KEEP-OUT-of-change |
 | Note under 170 words | HACKATHON-ONLY | v1 PROMOTE tiered notes (flash + deep-dive ≤600 words), same validator and causal rules |
