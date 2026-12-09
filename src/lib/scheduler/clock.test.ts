@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate, openDb } from '../db/client';
 import {
   FakeClock,
+  PRODUCTION_TICK_INTERVAL_MS,
   SystemClock,
   computeNextTick,
   dbNow,
@@ -163,5 +164,83 @@ describe('dbNow', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('vercel.json cron consistency', () => {
+  // The 2026-12-09 cadence incident was three-way drift: vercel.json's cron
+  // moved to the 8-hour schedule while PRODUCTION_TICK_INTERVAL_MS stayed on
+  // 15 minutes and no test tied them together. This pin holds the deploy-time
+  // trigger, the constant of record, and the README copy on one contract.
+  // Focused parser: it understands only the `m h * * *` shape the production
+  // entry uses today — a cadence that shape cannot express must fail loudly
+  // here rather than drift silently again.
+  it('runs the tick cron on exactly the PRODUCTION_TICK_INTERVAL_MS anchor set', async () => {
+    const vercel = JSON.parse(
+      await readFile(new URL('../../../vercel.json', import.meta.url), 'utf8'),
+    ) as { crons?: Array<{ path?: string; schedule?: string }> };
+    const entry = vercel.crons?.find((cron) => cron.path === '/api/scheduler/tick');
+    expect(
+      entry,
+      'vercel.json has no /api/scheduler/tick cron — the production tick has no deploy-time trigger',
+    ).toBeDefined();
+
+    const fields = (entry!.schedule ?? '').trim().split(/\s+/);
+    expect(fields, 'the tick cron must be "m h * * *" (specific minute and hours, every day)').toHaveLength(
+      5,
+    );
+    const [minuteField, hourField, dayOfMonth, month, dayOfWeek] = fields as string[];
+    expect(
+      [dayOfMonth, month, dayOfWeek],
+      'the tick cron must run every day (day-of-month/month/day-of-week = *)',
+    ).toEqual(['*', '*', '*']);
+
+    const intervalMinutes = PRODUCTION_TICK_INTERVAL_MS / 60_000;
+    // A fixed cron can only express cadences that divide the UTC day evenly;
+    // anything else needs a different trigger shape, not a silently wrong pin.
+    expect(
+      1440 % intervalMinutes,
+      `PRODUCTION_TICK_INTERVAL_MS (${PRODUCTION_TICK_INTERVAL_MS} ms) does not divide a UTC day — a fixed cron cannot express it; rework this pin with the cadence`,
+    ).toBe(0);
+
+    // The anchor set the constant implies: interval steps from UTC midnight.
+    const expectedHours: number[] = [];
+    for (let minute = 0; minute < 1440; minute += intervalMinutes) {
+      const hour = Math.floor(minute / 60) % 24;
+      if (!expectedHours.includes(hour)) expectedHours.push(hour);
+    }
+
+    const cronHours = hourField!
+      .split(',')
+      .map(Number)
+      .sort((a, b) => a - b);
+    expect(
+      cronHours,
+      `vercel.json cron hours (${hourField}) and PRODUCTION_TICK_INTERVAL_MS imply ${expectedHours.join(',')} — they disagree, update both`,
+    ).toEqual(expectedHours);
+    // Evenly spaced (equal to the constant, wrapping at midnight): follows
+    // from the set equality above — expectedHours is interval-stepped from 0.
+    const spacingHours = cronHours.length > 1 ? cronHours[1]! - cronHours[0]! : 24;
+    expect(
+      spacingHours * 60,
+      `the tick cron's hour spacing (${spacingHours} h) must equal PRODUCTION_TICK_INTERVAL_MS — they disagree, update both`,
+    ).toBe(intervalMinutes);
+    const expectedMinutes = intervalMinutes % 60;
+    expect(
+      minuteField,
+      `vercel.json cron minute (${minuteField}) and PRODUCTION_TICK_INTERVAL_MS anchor minute (${expectedMinutes}) disagree, update both`,
+    ).toBe(String(expectedMinutes));
+
+    // Prose copy of record (README production schedule row) must mention the
+    // same anchor set — a substring check, so rewording the surrounding
+    // sentence does not false-fail.
+    const readme = await readFile(new URL('../../../README.md', import.meta.url), 'utf8');
+    const anchorCopy = expectedHours
+      .map((hour) => `${String(hour).padStart(2, '0')}:00`)
+      .join('/');
+    expect(
+      readme,
+      `cadence copy drift: README no longer mentions the ${anchorCopy} UTC anchors — update it together with vercel.json and PRODUCTION_TICK_INTERVAL_MS`,
+    ).toContain(anchorCopy);
   });
 });
