@@ -237,7 +237,9 @@ describe('CitationChip — closed summary reads a short source label; hash stays
     expect(html).toContain('<summary');
     // Closed label: short source name, no hash, no mono fact id.
     expect(html).toContain('CoinGecko price series');
-    expect(html).not.toContain('raw hash 3f9a…</span>');
+    const summary = html.slice(html.indexOf('<summary'), html.indexOf('</summary>'));
+    expect(summary).not.toContain('raw hash');
+    expect(summary).not.toContain('3f9a');
     // Full hash and endpoint stay inside the disclosure.
     expect(html).toContain(fullHash);
     expect(html).toContain('/coins/solana/market_chart/range');
