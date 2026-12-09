@@ -394,8 +394,11 @@ describe('§5 matrix through real routes (Task 55)', () => {
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    // The summary line is visible at layer 1.
-    expect(layer1).toContain('Watching jupiter-exchange-solana on meteora_dlmm (solana); checked every 15min (:00/:15/:30/:45 UTC).');
+    // The summary line is visible at layer 1 — two-part truthful cadence:
+    // what the hash-pinned config registered + the live scheduler cadence.
+    expect(layer1).toContain('Registered: every 15 min');
+    expect(layer1).toContain('Live schedule: every 8 hours (00:00/08:00/16:00 UTC), live since 2026-12-09');
+    expect(layer1).not.toContain('checked every 15 min (:00/:15/:30/:45 UTC).');
     // The config_hash enum label is demoted into the disclosure.
     expect(layer1).not.toContain('config_hash');
     const disclosure = zone.slice(zone.indexOf('data-testid="config-disclosure"'));

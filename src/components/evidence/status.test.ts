@@ -111,7 +111,7 @@ describe('StatusPanel — operational panel ends the scroll', () => {
       expect(text).toContain(STATUS_PHRASES[token]);
       expect(text).not.toContain(token);
       // Plain phrase leads; the meaning sentence follows.
-      expect(text.indexOf(STATUS_PHRASES[token])).toBeLessThan(
+      expect(text.indexOf(STATUS_PHRASES[token] ?? '')).toBeLessThan(
         text.indexOf('The run stopped before publication.'),
       );
       expect(html).toContain('No evidence-based explanatory note exists for this run');
@@ -435,7 +435,7 @@ describe('STAGE_LABELS — exhaustive over RunStage.options', () => {
     for (const stage of RunStage.options) {
       expect(STAGE_LABELS[stage], `missing label for ${stage}`).toBeTruthy();
     }
-    const allowed = new Set(RunStage.options);
+    const allowed = new Set<string>(RunStage.options);
     for (const key of Object.keys(STAGE_LABELS)) {
       expect(allowed.has(key), `unexpected key ${key}`).toBe(true);
     }
