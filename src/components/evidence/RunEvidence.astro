@@ -27,7 +27,7 @@ import AcquisitionLog from './AcquisitionLog.astro';
 import DeliveryRow from './DeliveryRow.astro';
 import ProvenanceFooter from './ProvenanceFooter.astro';
 import { attributionFor, rowAttribution } from '../../lib/public/attribution';
-import { outcomeSentence } from './status';
+import { outcomeSentence, STAGE_LABELS } from './status';
 import { PRODUCTION_TICK_DESCRIPTION } from '../../lib/scheduler/clock';
 import { loadTargetConfig } from '../../config/target';
 
@@ -41,11 +41,11 @@ interface Props {
   delivery: DeliveryProjection;
   /** Publisher-generated sparkline SVG, inlined verbatim when present. */
   sparklineSvg: string | null;
-  /** Print route renders disclosures open — printed output cannot expand a closed `<details>`. */
-  configOpen?: boolean;
+  /** Renders every disclosure open (print route) — printed output cannot expand a closed `<details>`. */
+  disclosuresOpen?: boolean;
 }
 
-const { run, manifest, graph, note, delivery, sparklineSvg, configOpen } = Astro.props;
+const { run, manifest, graph, note, delivery, sparklineSvg, disclosuresOpen } = Astro.props;
 
 const target = loadTargetConfig(run.profile);
 const schedule =
@@ -98,7 +98,10 @@ const acquisitionRows: Acquisition[] = manifest.acquisitions.map(
 );
 
 const failedIdentityCheck: IdentityCheck | undefined = manifest.identity_resolution.checks.find((check) => !check.pass);
-const meaning = `Run lifecycle ${run.lifecycle}; pipeline stopped at stage ${run.stage}.`;
+// Reader-first (Task 4 enum scan): the operational panel states the lifecycle
+// and stage in plain words — the raw RunLifecycle/RunStage codes never render
+// in layer-1 visible text (plain names from the Task 1 vocabulary).
+const meaning = `The run failed; the pipeline's last stage was ${STAGE_LABELS[run.stage] ?? run.stage}.`;
 
 /** Stage timeline: one block per persisted stage timestamp. */
 const STAGE_ORDER = [
@@ -184,7 +187,7 @@ for (const observation of graph.observations) {
   />
   {timelineStates.length > 0 && <RunTimelineStrip states={timelineStates} />}
   <div class="flex flex-col gap-3 md:flex-row md:items-start">
-    <ConfigPanel config={config} summary={configSummary} open={configOpen} />
+    <ConfigPanel config={config} summary={configSummary} open={disclosuresOpen} />
   </div>
   {run.terminal_failure && (
     <StatusPanel
@@ -227,10 +230,10 @@ for (const observation of graph.observations) {
   {graph.moveInterval && graph.tradeCoverage && (
     <CoveragePanel move={graph.moveInterval} coverage={graph.tradeCoverage} />
   )}
-  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} open={configOpen} />
+  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} open={disclosuresOpen} />
 </section>
 
 <section class="flex flex-col gap-3" data-testid="zone-provenance">
   <DeliveryRow deliveryStatus={delivery.delivery_status} channel={delivery.channel ?? undefined} failureReason={delivery.failure_reason ?? undefined} />
-  <ProvenanceFooter manifest={manifest} sentencePlanHash={note.sentence_plan_hash} />
+  <ProvenanceFooter manifest={manifest} sentencePlanHash={note.sentence_plan_hash} disclosuresOpen={disclosuresOpen} />
 </section>

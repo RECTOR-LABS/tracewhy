@@ -104,6 +104,21 @@ test.describe('announced banners and keyboard reachability', () => {
       await expect(parent).toHaveJSProperty('open', true);
     }
   });
+
+  test('the config, provenance and acquisition disclosures are keyboard-reachable', async ({ page }) => {
+    await page.goto(`/runs/${RUN_MOVE}/`);
+    // PRD §7 steps 1 and 8: the judge opens the config and provenance
+    // disclosures on camera — each must be a native summary that focus
+    // reaches and Enter toggles (same pattern as the citation chips).
+    for (const testId of ['config-disclosure', 'provenance-disclosure', 'acquisition-disclosure']) {
+      const summary = page.locator(`[data-testid="${testId}"] summary`);
+      await summary.focus();
+      await expect(summary).toBeFocused();
+      await summary.press('Enter');
+      const parent = summary.locator('xpath=..');
+      await expect(parent).toHaveJSProperty('open', true);
+    }
+  });
 });
 
 test.describe('island hydration under the served CSP', () => {

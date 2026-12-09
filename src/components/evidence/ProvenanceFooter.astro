@@ -1,17 +1,21 @@
 ---
 /* Provenance footer (Task 52; SPEC-FE §4.9): the citation target for external
- * permalinks. Renders the run/manifest/graph/note hashes and config hash as
+ * permalinks. The run/manifest/graph/note hashes and config hash render as
  * 8-char short forms
  * with the full hash in `title` and copyable in a mono <code>, the optional
  * sentence-plan hash and validation report link, model + prompt versions
  * (FALLBACK verbatim), config hash, publication timestamp and the hash chain
- * (previous_publication_hash, supersedes — omitted on first publication), and
- * the full attribution strip. Attribution strings come only from the manifest
+ * (previous_publication_hash, supersedes — omitted on first publication) —
+ * all inside the native provenance disclosure (reader-first plan Task 4:
+ * PRD §7 step 8 ends on raw hashes by opening it, one click). The full
+ * attribution strip stays outside, always visible. Attribution strings come
+ * only from the manifest
  * via attributionFor (FR-24 single source of truth); brand marks are the
  * official unmodified CoinGecko/GeckoTerminal assets served same-origin.
  * Zero-JS register: server template, no client script, no emoji. */
 import { attributionFor } from '../../lib/public/attribution';
 import type { Manifest } from '../../lib/entities';
+import Disclosure from './Disclosure.astro';
 
 interface Props {
   manifest: Manifest;
@@ -19,9 +23,11 @@ interface Props {
   sentencePlanHash?: string;
   /** Same-origin validation report link; omitted when no report was persisted. */
   validationReportHref?: string;
+  /** Rendered open (print route); closed by default elsewhere. */
+  disclosuresOpen?: boolean;
 }
 
-const { manifest, sentencePlanHash, validationReportHref } = Astro.props;
+const { manifest, sentencePlanHash, validationReportHref, disclosuresOpen } = Astro.props;
 
 const hashes = [
   {
@@ -69,7 +75,12 @@ const attributions = [
 >
   <h2 class="text-xs font-medium text-content-emphasis">Provenance</h2>
 
-  <dl class="mt-3 space-y-2">
+  <Disclosure
+    label="Provenance — hashes and publication chain"
+    testId="provenance-disclosure"
+    open={disclosuresOpen}
+  >
+    <dl class="mt-3 space-y-2">
     {
       hashes.map((h) => (
         <div class="grid grid-cols-[7rem_1fr] items-start gap-2">
@@ -174,12 +185,17 @@ const attributions = [
   {
     validationReportHref && (
       <p class="mt-3 text-2xs">
-        <a class="text-content-emphasis underline" href={validationReportHref} data-testid="pf-validation-report">
+        <a
+          class="rounded-sm text-content-emphasis underline outline-none focus-visible:ring-2 focus-visible:ring-border-emphasis"
+          href={validationReportHref}
+          data-testid="pf-validation-report"
+        >
           validation report
         </a>
       </p>
     )
   }
+  </Disclosure>
 
   <section
     class="mt-4 border-t border-border-default pt-3"

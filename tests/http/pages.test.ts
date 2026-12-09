@@ -20,7 +20,10 @@
  *   row and ETag follow the mutable projection (§17);
  * - hash fidelity (SPEC-FE §1.3/§199): every rendered `data-fact-id` resolves
  *   in the graph and the rendered string equals the graph's decimal string,
- *   byte-for-byte; attribution renders only from the manifest.
+ *   byte-for-byte; attribution renders only from the manifest;
+ * - no enum code string renders in the run permalink's layer-1 visible text
+ *   (reader-first plan Task 4): the front door reads plain language, enum
+ *   codes live only inside disclosures or title text.
  */
 
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
@@ -28,6 +31,7 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { outcomeSentence } from '../../src/components/evidence/status';
 import { canonicalJson, rawHash } from '../../src/lib/canonical';
 import { migrate, openDb } from '../../src/lib/db/client';
+import { ENUM_TOKENS, layer1VisibleText } from '../reader/layer1';
 import { fetchPage, harnessDbUrl } from './harness';
 import {
   task55Delivery,
@@ -196,7 +200,7 @@ describe('§5 matrix through real routes (Task 55)', () => {
     const html = await body(`/runs/${RUN_FAILED_QUIET}/`);
     expect(html).toContain(`<title>${RUN_FAILED_QUIET} — CONTEXT_SUFFICIENT</title>`);
     expect(html).toContain('data-testid="status-panel"');
-    expect(html).toContain('Run lifecycle FAILED'); // the operational panel states the lifecycle
+    expect(html).toContain('The run failed'); // the operational panel states the lifecycle in plain words
     const row = html.slice(
       html.indexOf('data-testid="delivery-row"'),
       html.indexOf('data-testid="provenance-footer"'),
@@ -409,6 +413,19 @@ describe('§5 matrix through real routes (Task 55)', () => {
     const print = await body(`/runs/${RUN_MOVE}/print`);
     expect(print).toMatch(/<details data-testid="config-disclosure" open/);
     expect(html).not.toMatch(/<script/i);
+  });
+
+  it('no enum code string renders in the run permalink\u2019s layer-1 visible text', async () => {
+    for (const runId of [RUN_MOVE, RUN_QUIET, RUN_REPLAY, RUN_DEMO, RUN_FAILURE]) {
+      const visible = layer1VisibleText(await body(`/runs/${runId}/`));
+      expect(visible.length, `${runId} renders layer-1 text`).toBeGreaterThan(0);
+      for (const token of ENUM_TOKENS) {
+        expect(
+          visible.includes(token),
+          `${runId}: enum token "${token}" leaked into layer-1 visible text:\n${visible}`,
+        ).toBe(false);
+      }
+    }
   });
 
   it('attribution renders only from the manifest: tampering the manifest changes the render', async () => {
