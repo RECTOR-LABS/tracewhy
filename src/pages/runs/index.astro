@@ -20,5 +20,14 @@ const entries = await loadRunsIndex(await servingDb());
       last 50 runs, newest first · evidence permalinks at {'/runs/{run_id}/'}
     </p>
     <RunsIndexIsland client:load runs={entries} />
+    <figure class="flex flex-col gap-2">
+      <figcaption class="font-mono text-2xs text-content-muted">Demo recording · 2:19</figcaption>
+      <video
+        controls
+        preload="metadata"
+        src="https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4"
+        class="w-full rounded border border-border-subtle"
+      ></video>
+    </figure>
   </main>
 </Base>
