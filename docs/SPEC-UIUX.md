@@ -163,7 +163,7 @@ Full normative checklist in `SPEC-FE.md` §6. Design-level commitments: contrast
 | Time | Scene | Evidence shown |
 |---|---|---|
 | 0:00–0:15 | Problem: "AI can turn coincidence into a confident cause." | One sentence + the evidence boundary; no feature tour |
-| 0:15–0:35 | Pre-registration | JUP coin ID, exact mint, DLMM pool, 15-minute production schedule, config hash, visibly labeled 60-second demo cadence |
+| 0:15–0:35 | Pre-registration | JUP coin ID, exact mint, DLMM pool, 8-hourly production schedule (00:00/08:00/16:00 UTC, live since 2026-12-09), config hash, visibly labeled 60-second demo cadence |
 | 0:35–1:00 | Fresh scheduler tick | DB lease, one run ID, scheduled timestamp, stage progression, no manual analysis prompt. (In production Vercel Cron invokes the tick; in the 60-second demo profile the tick is invoked explicitly via the authenticated manual tick-trigger route — same tick semantics either way) |
 | 1:00–1:30 | Acquire, classify move, verify | Endpoint log + lag checks, candle finality/coverage, extended move interval **or** quiet tick with no move hypotheses, trade coverage if applicable, raw hashes, RPC slot + decoded accounts |
 | 1:30–1:50 | Evidence graph and sufficiency | Facts vs events vs candidates; at least one alternative; one explicit unknown |

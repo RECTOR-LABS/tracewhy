@@ -21,13 +21,15 @@ const entries = await loadRunsIndex(await servingDb());
     </p>
     <RunsIndexIsland client:load runs={entries} />
     <figure class="flex flex-col gap-2">
-      <figcaption class="font-mono text-2xs text-content-muted">Demo recording · 2:19</figcaption>
       <video
         controls
         preload="metadata"
         src="https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4"
         class="w-full rounded border border-border-subtle"
       ></video>
+      <figcaption class="font-mono text-2xs text-content-muted">
+        Demo recording · 2:19. Recorded on the earlier 15-minute cadence; the live schedule is 8-hourly (00:00/08:00/16:00 UTC) since 2026-12-09.
+      </figcaption>
     </figure>
   </main>
 </Base>
