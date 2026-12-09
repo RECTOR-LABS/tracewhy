@@ -4,13 +4,16 @@
  * pass/fail per field group. Machine-verifiable values render mono
  * tabular-nums (documented REFLEX waiver). Zero-JS register. */
 import type { Acquisition, FreshnessAssessment } from '../../lib/entities';
+import Disclosure from './Disclosure.astro';
 
 interface Props {
   acquisitions: Acquisition[];
   freshness: FreshnessAssessment[];
+  /** Rendered open (print route); closed by default elsewhere. */
+  open?: boolean;
 }
 
-const { acquisitions, freshness } = Astro.props;
+const { acquisitions, freshness, open } = Astro.props;
 const GROUPS = ['market_24h', 'pool_trade', 'rpc', 'candles'] as const;
 const groupRows = GROUPS.map((group) => {
   const rows = freshness.filter((f) => f.field_group === group);
@@ -25,7 +28,8 @@ const failChip = 'inline-flex items-center rounded-full border border-error-emph
 const DASH = '—';
 ---
 
-<section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="acquisition-log">
+<Disclosure label="Acquisition log — calls, freshness and retries" testId="acquisition-disclosure" open={open}>
+  <section class="rounded-lg border border-border-default bg-bg-emphasis" data-testid="acquisition-log">
   <h2 class="px-4 pt-3 text-xs font-semibold text-content-subtle">Acquisition log</h2>
   <table class="w-full text-sm">
     <tbody>
@@ -72,4 +76,5 @@ const DASH = '—';
       ))
     }
   </dl>
-</section>
+  </section>
+</Disclosure>

@@ -227,7 +227,7 @@ for (const observation of graph.observations) {
   {graph.moveInterval && graph.tradeCoverage && (
     <CoveragePanel move={graph.moveInterval} coverage={graph.tradeCoverage} />
   )}
-  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} />
+  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} open={configOpen} />
 </section>
 
 <section class="flex flex-col gap-3" data-testid="zone-provenance">

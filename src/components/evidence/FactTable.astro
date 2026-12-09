@@ -7,6 +7,7 @@
  * attributionFor) and render beside the matching derived-data block — never
  * authored here. Zero-JS register. */
 import type { Observation } from '../../lib/entities';
+import { readerLabel } from './status';
 import CitationChip from './CitationChip.astro';
 
 interface Props {
@@ -42,8 +43,8 @@ const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
         observations.map((o) => (
           <tr class="border-t border-border-default" data-testid="fact-row">
             <td class="px-4 py-2 align-top">
-              <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle">
-                {o.class}
+              <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-sans text-2xs text-content-subtle" title={o.class}>
+                {readerLabel(o.class)}
               </span>
             </td>
             <td class="px-2 py-2 align-top">

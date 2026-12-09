@@ -3,6 +3,7 @@
  * move plus trade coverage state, with allowed hypotheses as chips and, when
  * trades were truncated, the forbidden hypotheses named. Zero-JS register. */
 import { HypothesisType, type MoveInterval, type TradeCoverage } from '../../lib/entities';
+import { readerLabel } from './status';
 
 interface Props {
   move: MoveInterval;
@@ -26,8 +27,8 @@ const warning = WARNING_STATES.includes(coverage.coverage_state);
     <div data-testid="candle-coverage">
       <dt class="text-2xs text-content-subtle">Candle coverage</dt>
       <dd class="flex items-center gap-2">
-        <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle">
-          {move.candle_coverage_status}
+        <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-sans text-2xs text-content-subtle" title={move.candle_coverage_status}>
+          {readerLabel(move.candle_coverage_status)}
         </span>
         <span class="font-mono text-2xs tabular-nums text-content-subtle">
           {move.candle_count} candles
@@ -39,15 +40,16 @@ const warning = WARNING_STATES.includes(coverage.coverage_state);
       <dd class="flex items-center gap-2">
         <span
           class:list={[
-            'inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-2xs',
+            'inline-flex items-center rounded-full border px-2 py-0.5 font-sans text-2xs',
             warning
               ? 'border-warning-emphasis-bg bg-warning-soft-bg text-warning-default-content'
               : coverage.coverage_state === 'QUIET_BASELINE'
                 ? 'border-border-default bg-info-soft-bg text-content-subtle'
                 : 'border-success-emphasis-bg bg-success-soft-bg text-success-default-content',
           ]}
+          title={coverage.coverage_state}
         >
-          {coverage.coverage_state}
+          {readerLabel(coverage.coverage_state)}
         </span>
         <span class="font-mono text-2xs tabular-nums text-content-subtle">
           {coverage.returned_rows} trades
@@ -59,8 +61,8 @@ const warning = WARNING_STATES.includes(coverage.coverage_state);
       <dd class="mt-1 flex flex-wrap gap-1">
         {
           coverage.allowed_hypotheses.map((h) => (
-            <span class="inline-flex items-center rounded-full border border-success-emphasis-bg bg-success-soft-bg px-2 py-0.5 font-mono text-2xs text-success-default-content">
-              {h}
+            <span class="inline-flex items-center rounded-full border border-success-emphasis-bg bg-success-soft-bg px-2 py-0.5 font-sans text-2xs text-success-default-content" title={h}>
+              {readerLabel(h)}
             </span>
           ))
         }
@@ -72,8 +74,8 @@ const warning = WARNING_STATES.includes(coverage.coverage_state);
           <dt class="text-2xs text-content-subtle">Forbidden while coverage is truncated</dt>
           <dd class="mt-1 flex flex-wrap gap-1">
             {forbidden.map((h) => (
-              <span class="inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 font-mono text-2xs text-error-default-content">
-                {h}
+              <span class="inline-flex items-center rounded-full border border-error-emphasis-bg bg-error-soft-bg px-2 py-0.5 font-sans text-2xs text-error-default-content" title={h}>
+                {readerLabel(h)}
               </span>
             ))}
           </dd>

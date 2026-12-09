@@ -156,8 +156,20 @@ describe('FactTable — byte-exact numeric rendering', () => {
     expect(html).toContain('2026-12-08T11:45:00Z');
     expect(html).toContain('2026-12-08T12:00:00Z');
     expect(html).toContain('2026-12-08T12:00:00Z');
-    expect(html).toContain('MARKET_OBSERVATION');
-    expect(html).toContain('DERIVED_OBSERVATION');
+    expect(html).toContain('market observation');
+    expect(html).toContain('title="MARKET_OBSERVATION"');
+    expect(html).toContain('title="DERIVED_OBSERVATION"');
+  });
+
+  it('fact-class badges render reader labels with the code in title', async () => {
+    const html = await renderFactTable([
+      obs({ fact_id: 'F-021', class: 'MARKET_OBSERVATION', subject: 'SOL price', value: '10.00' }),
+      obs({ fact_id: 'F-022', class: 'NOT_A_REAL_CLASS' as unknown as Observation['class'], subject: 'unknown class', value: '1.00' }),
+    ]);
+    expect(html).toContain('market observation');
+    expect(html).toContain('title="MARKET_OBSERVATION"');
+    // Unknown free-strings render verbatim, never hidden.
+    expect(html).toContain('NOT_A_REAL_CLASS');
   });
 
   it('derived rows print the formula and input fact IDs verbatim', async () => {
@@ -209,31 +221,43 @@ describe('FactTable — byte-exact numeric rendering', () => {
   });
 });
 
-describe('CitationChip — disclosure with accessible name and copyable hash', () => {
-  it('names "fact F-012, pool reserve, raw hash 3f9a…" and exposes the full hash in code', async () => {
+describe('CitationChip — closed summary reads a short source label; hash stays inside', () => {
+  const fullHash = '3f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f90';
+  it('the closed citation chip reads a short source label, not a raw hash', async () => {
     const html = await render(CitationChip, {
       factId: 'F-012',
       subject: 'pool reserve',
-      rawHash: '3f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f90',
+      endpoint: '/coins/solana/market_chart/range',
+      rawHash: fullHash,
       rawHashShort: '3f9a…',
     });
+    // aria-label keeps today's full accessible name, verbatim.
     expect(html).toContain('aria-label="fact F-012, pool reserve, raw hash 3f9a…"');
     expect(html).toContain('<details');
     expect(html).toContain('<summary');
+    // Closed label: short source name, no hash, no mono fact id.
+    expect(html).toContain('CoinGecko price series');
+    expect(html).not.toContain('raw hash 3f9a…</span>');
+    // Full hash and endpoint stay inside the disclosure.
+    expect(html).toContain(fullHash);
+    expect(html).toContain('/coins/solana/market_chart/range');
     expect(html).toContain('<code');
-    expect(html).toContain('3f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f90');
+    expect(html).toMatch(/font-sans[^>]*>\s*CoinGecko price series/);
   });
 });
 
 describe('MissingDataChips — §15 taxonomy chips and disclosures', () => {
-  it('renders §15 codes as chips and optional-context absence as the fixed sentence', async () => {
+  it('chips render reader labels with the raw §15 code only in title', async () => {
     const missing: MissingDataRecord[] = [{ code: 'STALE', subject: 'market 24h stats', detail: 'exceeded the freshness limit' }];
     const optional: MissingDataRecord[] = [
       { code: 'NOT_RETURNED', subject: 'attention context', detail: 'news feeds empty for the window' },
     ];
     const html = await render(MissingDataChips, { missing, optional });
-    expect(html).toContain('NOT_RETURNED');
-    expect(html).toContain('STALE');
+    // Plain labels visible; codes demoted to title attributes.
+    expect(html).toContain('not returned');
+    expect(html).toContain('stale');
+    expect(html).toContain('title="NOT_RETURNED"');
+    expect(html).toContain('title="STALE"');
     expect(html).toContain('No contemporaneous source was found in the acquired feeds.');
   });
 
@@ -331,24 +355,28 @@ describe('CoveragePanel — candle status, trade coverage, allowed/forbidden hyp
     allowed_hypotheses: ['TOKEN_SPECIFIC_REPORT', 'POOL_ACTIVITY_CONTEXT'],
   };
 
-  it('shows candle coverage status and trade coverage state', async () => {
+  it('shows candle coverage status and trade coverage state as reader labels with codes in title', async () => {
     const html = await render(CoveragePanel, { move, coverage });
-    expect(html).toContain('FULL');
-    expect(html).toContain('TRUNCATED');
+    expect(html).toContain('full');
+    expect(html).toContain('truncated');
+    expect(html).toContain('title="FULL"');
+    expect(html).toContain('title="TRUNCATED"');
     expect(html).toContain('4096');
     expect(html).toContain('96');
     expect(html).toMatch(/tabular-nums/);
   });
 
-  it('names allowed and forbidden hypotheses when trades were truncated', async () => {
+  it('names allowed and forbidden hypotheses as reader labels with codes in title', async () => {
     const html = await render(CoveragePanel, { move, coverage });
-    expect(html).toContain('TOKEN_SPECIFIC_REPORT');
-    expect(html).toContain('POOL_ACTIVITY_CONTEXT');
-    expect(html).toContain('CATEGORY_CONTEXT');
-    expect(html).toContain('BROAD_MARKET_CONTEXT');
-    expect(html).toContain('ANOMALOUS_TRADE_CONTEXT');
-    expect(html).toContain('ATTENTION_CONTEXT');
-    expect(html).toContain('LIQUIDITY_CONTEXT');
+    expect(html).toContain('token-specific report');
+    expect(html).toContain('pool activity context');
+    expect(html).toContain('category context');
+    expect(html).toContain('broad market context');
+    expect(html).toContain('anomalous trade context');
+    expect(html).toContain('attention context');
+    expect(html).toContain('liquidity context');
+    expect(html).toContain('title="CATEGORY_CONTEXT"');
+    expect(html).toContain('title="TOKEN_SPECIFIC_REPORT"');
   });
 
   it('with no truncation, forbidden hypotheses are not enumerated', async () => {
@@ -357,7 +385,8 @@ describe('CoveragePanel — candle status, trade coverage, allowed/forbidden hyp
       coverage: { ...coverage, truncated: false, coverage_state: 'FULL' },
     });
     expect(html).not.toContain('CATEGORY_CONTEXT');
-    expect(html).toContain('TOKEN_SPECIFIC_REPORT');
+    expect(html).not.toContain('category context');
+    expect(html).toContain('token-specific report');
   });
 });
 
@@ -457,6 +486,20 @@ describe('AcquisitionLog — judge-path endpoint log with lag pass/fail per grou
     // 3 of 4 groups passed; candles failed.
     expect(html).toMatch(/PASS/);
     expect(html).toMatch(/FAIL/);
+  });
+
+  it('the acquisition log renders inside its disclosure, closed by default', async () => {
+    const html = await render(AcquisitionLog, { acquisitions, freshness });
+    expect(html).toContain('data-testid="acquisition-disclosure"');
+    expect(html).toContain('Acquisition log — calls, freshness and retries');
+    // Content rows render inside; the details element is closed by default.
+    expect(html).toContain('call-1');
+    expect(html).toMatch(/<details(?![^>]*\bopen\b)[^>]*data-testid="acquisition-disclosure"/);
+  });
+
+  it('print route renders the acquisition disclosure open', async () => {
+    const html = await render(AcquisitionLog, { acquisitions, freshness, open: true });
+    expect(html).toMatch(/<details[^>]*data-testid="acquisition-disclosure"[^>]*\bopen\b/);
   });
 });
 
