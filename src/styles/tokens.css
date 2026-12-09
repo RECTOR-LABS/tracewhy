@@ -38,7 +38,10 @@
   --content-emphasis: oklch(0.985 0 0);
   --content-default: oklch(0.92 0 0);
   --content-subtle: oklch(0.72 0 0);
-  --content-muted: oklch(0.58 0 0);
+  /* AA floor (WCAG 2 AA 4.5:1) against every dark surface tier it pairs with:
+   * 0.58 rendered #7a7a7a and missed on bg-subtle (4.33:1); 0.65 (#8f8f8f)
+   * clears all four grays (subtle 5.75, muted 5.27, emphasis 4.74, default 6.12). */
+  --content-muted: oklch(0.65 0 0);
   --content-inverted: oklch(0.145 0 0);
 
   /* Status hues — five bg/content pairs each. Backgrounds are 800–950-weight
@@ -88,7 +91,10 @@
   --error-strong-content: oklch(0.72 0.13 25);
 
   /* Replay accent — violet, REPLAY framing only (SPEC-UIUX §7). */
-  --replay: oklch(0.6 0.19 300);
+  /* AA floor: replay text sits on the bg-replay/10 banner tint. 0.6 rendered
+   * #935edf and missed AA on both composites (4.29 over bg-default, 3.96 over
+   * bg-subtle); 0.65 (#a36df0) clears them (5.16 / 4.75) at the same hue. */
+  --replay: oklch(0.65 0.19 300);
 
   /* Chart/series palette — publisher SVG sparklines consume the same vars. */
   --chart-1: oklch(0.72 0.11 245);

@@ -27,6 +27,8 @@ import AcquisitionLog from './AcquisitionLog.astro';
 import DeliveryRow from './DeliveryRow.astro';
 import ProvenanceFooter from './ProvenanceFooter.astro';
 import { attributionFor, rowAttribution } from '../../lib/public/attribution';
+import { outcomeSentence, STAGE_LABELS } from './status';
+import { PRODUCTION_TICK_DESCRIPTION } from '../../lib/scheduler/clock';
 import { loadTargetConfig } from '../../config/target';
 
 type IdentityCheck = Manifest['identity_resolution']['checks'][number];
@@ -39,15 +41,17 @@ interface Props {
   delivery: DeliveryProjection;
   /** Publisher-generated sparkline SVG, inlined verbatim when present. */
   sparklineSvg: string | null;
+  /** Renders every disclosure open (print route) — printed output cannot expand a closed `<details>`. */
+  disclosuresOpen?: boolean;
 }
 
-const { run, manifest, graph, note, delivery, sparklineSvg } = Astro.props;
+const { run, manifest, graph, note, delivery, sparklineSvg, disclosuresOpen } = Astro.props;
 
 const target = loadTargetConfig(run.profile);
 const schedule =
   target.schedule.profile === 'demo'
     ? `every ${target.schedule.cadence_seconds}s (demo)`
-    : `every ${target.schedule.cadence_minutes}min (:00/:15/:30/:45 UTC)`;
+    : `Registered: every ${target.schedule.cadence_minutes} min (:00/:15/:30/:45 UTC) · Live schedule: ${PRODUCTION_TICK_DESCRIPTION}`;
 
 const config = {
   coinId: manifest.identity_resolution.coinId,
@@ -59,6 +63,18 @@ const config = {
   profile: run.profile,
   configHash: manifest.config_hash,
 };
+
+/* Zone 1, reader-first: the plain outcome sentence leads; the verdict strip
+ * carries plain pills; config detail demotes into the native disclosure. */
+const outcome = outcomeSentence({
+  lifecycle: run.lifecycle,
+  verdict: manifest.sufficiency_verdict,
+  terminalFailure: run.terminal_failure ?? undefined,
+  causeUnknown: note.cause_unknown === 'CAUSE_UNKNOWN',
+  quiet: graph.moveInterval === null,
+  sourcesMissing: graph.sufficiency.missing_optional.length > 0,
+});
+const configSummary = `Watching ${config.coinId} on ${config.dexFamily} (${config.network}); checked ${schedule}.`;
 
 /* The manifest's acquisition projection is slim (call_id, endpoint,
  * data_as_of, status): the log's retry/truncation chips are absent from it
@@ -82,7 +98,10 @@ const acquisitionRows: Acquisition[] = manifest.acquisitions.map(
 );
 
 const failedIdentityCheck: IdentityCheck | undefined = manifest.identity_resolution.checks.find((check) => !check.pass);
-const meaning = `Run lifecycle ${run.lifecycle}; pipeline stopped at stage ${run.stage}.`;
+// Reader-first (Task 4 enum scan): the operational panel states the lifecycle
+// and stage in plain words — the raw RunLifecycle/RunStage codes never render
+// in layer-1 visible text (plain names from the Task 1 vocabulary).
+const meaning = `The run failed; the pipeline's last stage was ${STAGE_LABELS[run.stage] ?? run.stage}.`;
 
 /** Stage timeline: one block per persisted stage timestamp. */
 const STAGE_ORDER = [
@@ -156,17 +175,19 @@ for (const observation of graph.observations) {
 }
 
 <section class="flex flex-col gap-3" data-testid="zone-status">
+  <p class="text-sm leading-relaxed text-content-default" data-testid="outcome-sentence"
+    >{outcome}</p
+  >
   <VerdictStrip
     verdict={manifest.sufficiency_verdict}
     causeStatus={note.verdict === 'CONTEXT_SUFFICIENT' && note.cause_unknown === 'CAUSE_UNKNOWN' ? 'CAUSE_UNKNOWN' : undefined}
     asOf={manifest.published_at}
-    configHashShort={manifest.config_hash.slice(0, 8)}
     terminalFailure={run.terminal_failure}
     sourcesMissing={graph.sufficiency.missing_optional.length > 0}
   />
   {timelineStates.length > 0 && <RunTimelineStrip states={timelineStates} />}
   <div class="flex flex-col gap-3 md:flex-row md:items-start">
-    <ConfigPanel config={config} />
+    <ConfigPanel config={config} summary={configSummary} open={disclosuresOpen} />
   </div>
   {run.terminal_failure && (
     <StatusPanel
@@ -194,6 +215,7 @@ for (const observation of graph.observations) {
     observations={graph.observations}
     attributionByFactId={attributionByFactId}
     citationsByFactId={citationsByFactId}
+    citationsOpen={disclosuresOpen}
   />
   {graph.chainFacts.length > 0 && <ChainFacts facts={graph.chainFacts} attribution={attribution} />}
   <MissingDataChips
@@ -209,10 +231,10 @@ for (const observation of graph.observations) {
   {graph.moveInterval && graph.tradeCoverage && (
     <CoveragePanel move={graph.moveInterval} coverage={graph.tradeCoverage} />
   )}
-  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} />
+  <AcquisitionLog acquisitions={acquisitionRows} freshness={manifest.freshness} open={disclosuresOpen} />
 </section>
 
 <section class="flex flex-col gap-3" data-testid="zone-provenance">
   <DeliveryRow deliveryStatus={delivery.delivery_status} channel={delivery.channel ?? undefined} failureReason={delivery.failure_reason ?? undefined} />
-  <ProvenanceFooter manifest={manifest} sentencePlanHash={note.sentence_plan_hash} />
+  <ProvenanceFooter manifest={manifest} sentencePlanHash={note.sentence_plan_hash} disclosuresOpen={disclosuresOpen} />
 </section>

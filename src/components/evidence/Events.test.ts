@@ -76,10 +76,28 @@ describe('EventsTimeline — TIME_RELATION badges', () => {
     expect(html.match(/cannot explain the initial move/g)).toHaveLength(2);
     const after = html.slice(html.indexOf('EV:A'));
     expect(after).toContain('cannot explain the initial move');
+    expect(after).toContain('after the move');
     const unknown = html.slice(html.indexOf('EV:U'));
     expect(unknown).toContain('cannot explain the initial move');
+    expect(unknown).toContain('time unknown');
     const before = html.slice(html.indexOf('EV:B'));
     expect(before).not.toContain('cannot explain the initial move');
+  });
+
+  it('time-relation badges render plain labels with the code in title', async () => {
+    const html = await render(EventsTimeline, {
+      events: [
+        event({ event_id: 'EV:B', time_relation: 'BEFORE_MOVE' }),
+        event({ event_id: 'EV:Q', time_relation: 'QUIET_BASELINE' }),
+      ],
+      attribution: 'Event listings quoted from third-party feeds.',
+    });
+    const before = html.slice(html.indexOf('EV:B'));
+    expect(before).toContain('before the move');
+    expect(before).toContain('title="BEFORE_MOVE"');
+    const quiet = html.slice(html.indexOf('EV:Q'));
+    expect(quiet).toContain('quiet baseline');
+    expect(quiet).toContain('title="QUIET_BASELINE"');
   });
 
   it('renders a semantic list with attribution from props only', async () => {
@@ -135,7 +153,8 @@ describe('HypothesisCards — emitted cards, coverage suppression, quiet card', 
       ],
       sufficiency: sufficiency({ deterministic_reasons: ['hypothesis_candidates:1'] }),
     });
-    expect(html).toContain('TOKEN_SPECIFIC_REPORT');
+    expect(html).toContain('token-specific report');
+    expect(html).toContain('title="TOKEN_SPECIFIC_REPORT"');
     expect(html).toContain('UNPROVEN');
     expect(html).toContain('F:1');
     expect(html).toContain('EV:A');
@@ -152,8 +171,10 @@ describe('HypothesisCards — emitted cards, coverage suppression, quiet card', 
       sufficiency: sufficiency({ deterministic_reasons: ['hypothesis_candidates:2'] }),
     });
     expect(html.match(/data-testid="hypothesis-card"/g)).toHaveLength(2);
-    expect(html).not.toContain('POOL_ACTIVITY_CONTEXT');
-    expect(html).not.toContain('ANOMALOUS_TRADE_CONTEXT');
+    expect(html).toContain('category context');
+    expect(html).toContain('broad market context');
+    expect(html).not.toContain('pool activity context');
+    expect(html).not.toContain('anomalous trade context');
   });
 
   it('move run with zero emitted hypotheses renders the UNKNOWN quiet card with its exact sentence', async () => {

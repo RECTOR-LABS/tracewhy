@@ -9,18 +9,23 @@ interface Props {
   endpoint?: string;
   rawHash?: string;
   rawHashShort: string;
+  /** Rendered open (print route); closed by default elsewhere. */
+  open?: boolean;
 }
 
-const { factId, subject, endpoint, rawHash, rawHashShort } = Astro.props;
+import { sourceLabel } from './status';
+
+const { factId, subject, endpoint, rawHash, rawHashShort, open } = Astro.props;
 const labelSubject = subject ?? endpoint ?? factId;
 const fullHash = rawHash ?? rawHashShort;
+/* Reader-first: the closed chip reads a short source label (mono → sans); the
+ * raw hash and endpoint stay inside the disclosure. The aria-label keeps the
+ * full accessible name (outside the enum-scan scope). */
 ---
 
-<details class="inline-block" aria-label={`fact ${factId}, ${labelSubject}, raw hash ${rawHashShort}`} data-testid="citation-chip">
-  <summary class="cursor-pointer list-none rounded-full border border-border-default bg-bg-emphasis px-2 py-0.5 text-2xs text-content-subtle hover:text-content-emphasis">
-    <span class="font-mono">{factId}</span>
-    <span>{labelSubject}</span>
-    <span class="font-mono">raw hash {rawHashShort}</span>
+<details class="inline-block" aria-label={`fact ${factId}, ${labelSubject}, raw hash ${rawHashShort}`} data-testid="citation-chip" {...(open ? { open: true } : {})}>
+  <summary class="cursor-pointer list-none rounded-full border border-border-default bg-bg-emphasis px-2 py-0.5 font-sans text-2xs text-content-subtle hover:text-content-emphasis">
+    {sourceLabel(endpoint, subject)}
   </summary>
   <div class="mt-1 rounded border border-border-default bg-bg-emphasis p-2">
     {endpoint && <p class="text-2xs text-content-subtle">{endpoint}</p>}

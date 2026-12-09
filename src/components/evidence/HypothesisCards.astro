@@ -9,7 +9,7 @@
  * — the run page passes `moveRun: false` (graph signal: no move interval).
  * Zero-JS register. */
 import type { Hypothesis, Sufficiency } from '../../lib/entities';
-import { statusClass } from './status';
+import { readerLabel, statusClass } from './status';
 
 interface Props {
   hypotheses: Hypothesis[];
@@ -50,7 +50,7 @@ const quiet = statusClass('neutral');
         {hypotheses.map((h) => (
           <article class="mt-2 rounded-md border border-border-subtle bg-bg-subtle p-3" data-testid="hypothesis-card" id={h.hypothesis_id}>
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="font-mono text-xs font-medium text-content-emphasis">{h.type}</h3>
+              <h3 class="font-sans text-xs font-medium text-content-emphasis" title={h.type}>{readerLabel(h.type)}</h3>
               <span
                 class:list={[
                   'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-2xs font-medium',
@@ -98,7 +98,7 @@ const quiet = statusClass('neutral');
                 <dt class="text-content-subtle">Alternatives</dt>
                 <dd class="flex flex-wrap gap-1">
                   {h.alternative_hypothesis_ids.map((id) => (
-                    <a class="font-mono text-content-emphasis underline" href={`#${id}`} data-testid="alternative-link">
+                    <a class="font-mono text-content-emphasis underline outline-none focus-visible:ring-2 focus-visible:ring-border-emphasis" href={`#${id}`} data-testid="alternative-link">
                       {id}
                     </a>
                   ))}

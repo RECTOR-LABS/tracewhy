@@ -1,10 +1,13 @@
-/* Component tests for the provenance footer (Task 52; SPEC-FE §4.9): hashes
- * render as 8-char short forms with the full hash available and copyable,
- * attribution strings come only from the manifest (tampering the manifest
- * attribution changes the render; no component or helper source carries an
- * attribution literal), chain fields render when present and omit on first
- * publication, and the attribution helper composes the RPC form with provider
- * and context slot. Rendered through the Astro container API (zero-JS). */
+/* Component tests for the provenance footer (Task 52; SPEC-FE §4.9; reader
+ * first plan Task 4): hashes render INSIDE the provenance disclosure — a
+ * native <details> closed by default whose summary carries the recorded
+ * label — with the full hash available and copyable; the attribution strip
+ * stays outside the disclosure, always visible at layer 1; attribution
+ * strings come only from the manifest (tampering the manifest attribution
+ * changes the render; no component or helper source carries an attribution
+ * literal), chain fields render when present and omit on first publication,
+ * and the attribution helper composes the RPC form with provider and context
+ * slot. Rendered through the Astro container API (zero-JS). */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { SOLANA_RPC_ATTRIBUTION } from '../../lib/pipeline/publish';
 import { attributionFor, type AttributionSource } from '../../lib/public/attribution';
 import type { Manifest } from '../../lib/entities';
+import { layer1VisibleText } from '../../../tests/reader/layer1';
 
 import ProvenanceFooter from './ProvenanceFooter.astro';
 
@@ -76,27 +80,122 @@ const fullOf = (html: string, testId: string): string => {
   return m![1]!;
 };
 
+/** The disclosure content: from the `<details>` open tag to the attribution strip. */
+const disclosureOf = (html: string): string => {
+  const start = html.indexOf('data-testid="provenance-disclosure"');
+  const end = html.indexOf('data-testid="pf-attribution-strip"');
+  expect(start, 'provenance disclosure rendered').toBeGreaterThan(-1);
+  expect(end, 'attribution strip rendered outside the disclosure').toBeGreaterThan(start);
+  return html.slice(start, end);
+};
+
+const HASH_ROWS: Array<[string, string]> = [
+  ['pf-run-hash', HASH_A],
+  ['pf-manifest-hash', HASH_D],
+  ['pf-graph-hash', HASH_B],
+  ['pf-note-hash', HASH_C],
+  ['pf-config-hash', HASH_PREV],
+];
+
+describe('ProvenanceFooter — provenance disclosure', () => {
+  it('hashes render inside the provenance disclosure, closed by default with the recorded label', async () => {
+    const html = await render({ manifest: manifestFixture() });
+    // Native details, closed by default (no client JS); print renders it open.
+    // (Container renders carry extra data-astro-source-* attributes on the
+    // tag; the open state is what the assertion pins.)
+    const detailsTag = html.match(/<details[^>]*data-testid="provenance-disclosure"[^>]*>/)?.[0];
+    expect(detailsTag, 'provenance disclosure rendered as <details>').toBeTruthy();
+    expect(detailsTag, 'provenance disclosure closed by default').not.toMatch(/\bopen\b/);
+    // The closed summary is the disclosure's only layer-1 text: the recorded label, verbatim.
+    const summary = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>/);
+    expect(summary?.[1]?.trim()).toBe('Provenance — hashes and publication chain');
+    // The four hashes + config hash render inside the disclosure, short + full.
+    const disclosure = disclosureOf(html);
+    for (const [testId, full] of HASH_ROWS) {
+      expect(shortOf(disclosure, testId), `${testId} short form inside the disclosure`).toBe(
+        full.slice(0, 8),
+      );
+      expect(shortOf(disclosure, testId)).toMatch(/^[0-9a-f]{8}$/);
+      expect(fullOf(disclosure, testId.replace('-hash', '-hash-full')), `${testId} full`).toBe(full);
+    }
+  });
+
+  it('renders open when disclosuresOpen is set (print route, Task 6)', async () => {
+    const html = await render({ manifest: manifestFixture(), disclosuresOpen: true });
+    expect(html).toMatch(/<details[^>]*data-testid="provenance-disclosure"[^>]*\bopen\b[^>]*>/);
+  });
+
+  it('keeps the pf-* test ids unchanged', async () => {
+    const html = await render({
+      manifest: manifestFixture({
+        previous_publication_hash: HASH_A,
+        supersedes: 'run-0',
+      }),
+      sentencePlanHash: HASH_B,
+      validationReportHref: '/runs/run-1/validation',
+    });
+    const ids = [
+      'pf-run-hash',
+      'pf-run-hash-full',
+      'pf-manifest-hash',
+      'pf-manifest-hash-full',
+      'pf-graph-hash',
+      'pf-graph-hash-full',
+      'pf-note-hash',
+      'pf-note-hash-full',
+      'pf-sentence-plan-hash',
+      'pf-sentence-plan-hash-full',
+      'pf-config-hash',
+      'pf-config-hash-full',
+      'pf-model-version',
+      'pf-prompt-version',
+      'pf-published-at',
+      'pf-previous-publication',
+      'pf-previous-publication-hash',
+      'pf-previous-publication-hash-full',
+      'pf-supersedes',
+      'pf-validation-report',
+      'pf-attribution-strip',
+      'pf-attribution-coingecko_market',
+      'pf-attribution-geckoterminal',
+      'pf-attribution-solana_rpc',
+    ];
+    for (const id of ids) {
+      expect(html, `data-testid="${id}"`).toContain(`data-testid="${id}"`);
+    }
+  });
+
+  it('the attribution strip renders outside the provenance disclosure', async () => {
+    const html = await render({ manifest: manifestFixture() });
+    // Outside = after the disclosure's close, always rendered.
+    expect(html.indexOf('data-testid="pf-attribution-strip"')).toBeGreaterThan(
+      html.indexOf('</details>'),
+    );
+    const visible = layer1VisibleText(html);
+    for (const text of [ATTRIBUTIONS.coingecko_market, ATTRIBUTIONS.geckoterminal, ATTRIBUTIONS.solana_rpc]) {
+      expect(visible, `${text} stays visible at layer 1`).toContain(text);
+    }
+    // And nothing hash-shaped sits outside the disclosure.
+    expect(visible).not.toContain(HASH_A);
+    expect(visible).not.toContain('full hash');
+  });
+});
+
 describe('ProvenanceFooter — hash short forms', () => {
   it('short forms are 8 chars with the full hash available', async () => {
     const html = await render({ manifest: manifestFixture() });
-    const rows: Array<[string, string]> = [
-      ['pf-run-hash', HASH_A],
-      ['pf-manifest-hash', HASH_D],
-      ['pf-graph-hash', HASH_B],
-      ['pf-note-hash', HASH_C],
-      ['pf-config-hash', HASH_PREV],
-    ];
-    for (const [testId, full] of rows) {
-      expect(shortOf(html, testId), `${testId} short form`).toBe(full.slice(0, 8));
-      expect(shortOf(html, testId)).toMatch(/^[0-9a-f]{8}$/);
-      expect(fullOf(html, testId.replace('-hash', '-hash-full')), `${testId} full`).toBe(full);
+    const disclosure = disclosureOf(html);
+    for (const [testId, full] of HASH_ROWS) {
+      expect(shortOf(disclosure, testId), `${testId} short form`).toBe(full.slice(0, 8));
+      expect(fullOf(disclosure, testId.replace('-hash', '-hash-full')), `${testId} full`).toBe(full);
     }
   });
 
   it('each short form carries the full hash in its title', async () => {
     const html = await render({ manifest: manifestFixture() });
+    const disclosure = disclosureOf(html);
     for (const h of [HASH_A, HASH_B, HASH_C, HASH_D, HASH_PREV]) {
-      expect(html).toContain(`title="full hash ${h}"`);
+      expect(disclosure).toContain(`title="full hash ${h}"`);
     }
   });
 });
@@ -157,8 +256,9 @@ describe('ProvenanceFooter — publication chain and versions', () => {
         supersedes: 'run-0',
       }),
     });
-    expect(chained).toContain('pf-previous-publication');
-    expect(chained).toContain('run-0');
+    const disclosure = disclosureOf(chained);
+    expect(disclosure).toContain('pf-previous-publication');
+    expect(disclosure).toContain('run-0');
 
     const first = await render({ manifest: manifestFixture() });
     expect(first).not.toContain('pf-previous-publication');
@@ -167,9 +267,10 @@ describe('ProvenanceFooter — publication chain and versions', () => {
 
   it('renders model and prompt versions, FALLBACK verbatim, and the publication timestamp', async () => {
     const html = await render({ manifest: manifestFixture() });
-    expect(html).toContain('z-ai/glm-5.3-flash');
-    expect(html).toContain('FALLBACK');
-    expect(html).toContain('2026-12-08T12:05:00Z');
+    const disclosure = disclosureOf(html);
+    expect(disclosure).toContain('z-ai/glm-5.3-flash');
+    expect(disclosure).toContain('FALLBACK');
+    expect(disclosure).toContain('2026-12-08T12:05:00Z');
   });
 });
 

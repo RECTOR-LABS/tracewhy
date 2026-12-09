@@ -1,7 +1,10 @@
 ---
 /* Delivery status row (SPEC-FE §4.10). Renders strictly from artifacts as
  * `SENT`/`PENDING`/`FAILED` with the exact human labels; `NOT_SENT` renders
- * "no push trigger (quiet tick / replay)". Provenance-side only: never
+ * "no push trigger (quiet tick / replay)". The raw DeliveryStatus code
+ * survives only in `title` text and the row's `data-delivery-status`
+ * attribute (reader-first plan Task 4: no enum code in layer-1 visible
+ * text). Provenance-side only: never
  * paraphrases the note, never carries causal language. Zero-JS server row. */
 import { statusClass, type StatusKind } from './status';
 
@@ -42,7 +45,7 @@ const pair = prefix ? `${prefix} \u2014 ${label}` : null;
 
   {
     prefix ? (
-      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value">
+      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value" title={deliveryStatus}>
         <span class="font-mono text-content-emphasis" data-testid="delivery-pair">{pair}</span>
         <span
           class:list={[
@@ -53,9 +56,6 @@ const pair = prefix ? `${prefix} \u2014 ${label}` : null;
           <Fragment set:html={tone.icon} />
           <span data-testid="delivery-label">{label}</span>
         </span>
-        <span class="font-mono text-2xs text-content-muted" data-testid="delivery-token"
-          >{deliveryStatus}</span
-        >
         {deliveryStatus === 'FAILED' && failureReason && (
           <span class="text-2xs text-content-subtle" data-testid="delivery-failure-reason">
             {failureReason}
@@ -63,7 +63,7 @@ const pair = prefix ? `${prefix} \u2014 ${label}` : null;
         )}
       </span>
     ) : (
-      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value">
+      <span class="inline-flex items-center gap-1.5" data-testid="delivery-value" title={deliveryStatus}>
         <span
           class:list={[
             'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-medium',
@@ -73,9 +73,6 @@ const pair = prefix ? `${prefix} \u2014 ${label}` : null;
           <Fragment set:html={tone.icon} />
           <span data-testid="delivery-label">{label}</span>
         </span>
-        <span class="font-mono text-2xs text-content-muted" data-testid="delivery-token"
-          >{deliveryStatus}</span
-        >
       </span>
     )
   }

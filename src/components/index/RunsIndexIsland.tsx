@@ -33,6 +33,7 @@ import {
   replayBadge,
   filterFromSearch,
   filterToSearch,
+  runOneLiner,
   runTrackerStates,
   tokenLabel,
   type FilterState,
@@ -104,7 +105,7 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
         >
           {LIFECYCLE_OPTIONS.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {tokenLabel(option)}
             </option>
           ))}
         </select>
@@ -184,6 +185,8 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
               <Card key={run.run_id} data-testid="run-row">
                 <CardHeader className="flex-row items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
+                    {/* Reader-first (Task 5): the lifecycle renders plain; the
+                     * raw code survives only in the title (layer 2). */}
                     <Badge
                       variant={
                         run.lifecycle === 'SUCCEEDED'
@@ -192,8 +195,9 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
                             ? 'error'
                             : 'info'
                       }
+                      title={run.lifecycle}
                     >
-                      {run.lifecycle}
+                      {tokenLabel(run.lifecycle)}
                     </Badge>
                     <span className="font-mono text-2xs text-content-muted">{run.scheduled_at}</span>
                   </CardTitle>
@@ -207,16 +211,14 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
                   </Button>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2">
+                  {/* Reader-first (Task 5): the plain one-liner leads the row —
+                   * the `verdict: {enum}` line is gone. */}
+                  <p className="text-2xs leading-relaxed text-content-default">{runOneLiner(run)}</p>
                   <TrackerRow
                     runId={run.run_id}
                     states={runTrackerStates(run)}
                     replayBadge={badge}
                   />
-                  {run.sufficiency_verdict !== null && (
-                    <p className="font-mono text-2xs text-content-muted">
-                      verdict: {run.sufficiency_verdict}
-                    </p>
-                  )}
                 </CardContent>
               </Card>
             );
@@ -236,7 +238,10 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
               <SheetHeader>
                 <SheetTitle>{openRun.run_id}</SheetTitle>
                 <SheetDescription>
-                  {openRun.scheduled_at} · {openRun.mode} · config {openRun.config_hash.slice(0, 8)}
+                  {/* Reader-first (Task 5): the config hash demotes to the
+                   * Evidence sources tab — the sheet preview is the
+                   * config-hash disclosure/link (SPEC-UIUX §9). */}
+                  {openRun.scheduled_at} · {openRun.mode}
                 </SheetDescription>
               </SheetHeader>
               <Tabs defaultValue="steps" className="px-4">
@@ -266,6 +271,10 @@ export function RunsIndexIsland({ runs }: RunsIndexIslandProps) {
                     <Separator />
                     <p className="font-mono text-2xs text-content-muted">
                       note: {openRun.note_hash === null ? 'unpublished' : openRun.note_hash.slice(0, 8)}
+                    </p>
+                    <Separator />
+                    <p className="font-mono text-2xs text-content-muted">
+                      config: {openRun.config_hash.slice(0, 8)}
                     </p>
                     <Separator />
                     <p className="font-mono text-2xs text-content-muted">delivery: {tokenLabel(openRun.delivery_status)}</p>

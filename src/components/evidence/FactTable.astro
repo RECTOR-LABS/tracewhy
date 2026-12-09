@@ -7,6 +7,7 @@
  * attributionFor) and render beside the matching derived-data block — never
  * authored here. Zero-JS register. */
 import type { Observation } from '../../lib/entities';
+import { readerLabel } from './status';
 import CitationChip from './CitationChip.astro';
 
 interface Props {
@@ -16,9 +17,11 @@ interface Props {
   /** Per-fact citation payload (endpoint + raw hash), resolved by the data
    * layer from the manifest's acquisition projection (SPEC-FE §4). */
   citationsByFactId?: Record<string, { subject: string; endpoint?: string; rawHash?: string }>;
+  /** Render citation disclosures open (print route). */
+  citationsOpen?: boolean;
 }
 
-const { observations, attributionByFactId, citationsByFactId = {} } = Astro.props;
+const { observations, attributionByFactId, citationsByFactId = {}, citationsOpen } = Astro.props;
 
 /**
  * FR-24 block rule: the attribution string beside each row arrives
@@ -42,8 +45,8 @@ const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
         observations.map((o) => (
           <tr class="border-t border-border-default" data-testid="fact-row">
             <td class="px-4 py-2 align-top">
-              <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle">
-                {o.class}
+              <span class="inline-flex items-center rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-sans text-2xs text-content-subtle" title={o.class}>
+                {readerLabel(o.class)}
               </span>
             </td>
             <td class="px-2 py-2 align-top">
@@ -60,6 +63,7 @@ const flagChip = (kind: 'provisional' | 'stale' | 'truncated'): string => {
               {citationsByFactId[o.fact_id] && (
                 <span class="mt-1 block">
                   <CitationChip
+                    open={citationsOpen}
                     factId={o.fact_id}
                     subject={citationsByFactId[o.fact_id]!.subject}
                     endpoint={citationsByFactId[o.fact_id]!.endpoint}

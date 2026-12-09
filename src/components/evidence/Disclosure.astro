@@ -1,0 +1,23 @@
+---
+/* Native disclosure for the zero-JS register: a plain <details>/<summary>
+ * that demotes reference detail to layer 2 with no client script. The
+ * summary label is the only layer-1 surface; slot content renders when the
+ * reader opens it. */
+interface Props {
+  label: string;
+  testId: string;
+  /** Rendered open (print route); closed by default elsewhere. */
+  open?: boolean;
+}
+
+const { label, testId, open } = Astro.props;
+---
+
+<details data-testid={testId} {...(open ? { open: true } : {})}>
+  <summary
+    class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-2xs text-content-subtle hover:text-content-default focus-visible:ring-2 focus-visible:ring-border-emphasis"
+  >
+    {label}
+  </summary>
+  <slot />
+</details>

@@ -5,6 +5,7 @@
  * are not §15 chip codes) and render as plain disclosure lines. Zero-JS
  * register. */
 import type { MissingDataRecord } from '../../lib/entities';
+import { readerLabel } from './status';
 
 interface Props {
   /** Required-context records (Sufficiency.missing_required). */
@@ -32,10 +33,11 @@ const OPTIONAL_ABSENCE = 'No contemporaneous source was found in the acquired fe
   {
     missing.concat(optional).map((m) => (
       <span
-        class="inline-flex items-center gap-1 rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-mono text-2xs text-content-subtle"
+        class="inline-flex items-center gap-1 rounded-full border border-border-default bg-info-soft-bg px-2 py-0.5 font-sans text-2xs text-content-subtle"
         data-testid="missing-chip"
+        title={m.code}
       >
-        {m.code}
+        {readerLabel(m.code)}
         <span class="font-sans">{m.subject}</span>
         {m.detail && <span class="font-sans text-2xs text-content-subtle">{m.detail}</span>}
       </span>

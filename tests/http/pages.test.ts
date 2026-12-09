@@ -20,13 +20,18 @@
  *   row and ETag follow the mutable projection (§17);
  * - hash fidelity (SPEC-FE §1.3/§199): every rendered `data-fact-id` resolves
  *   in the graph and the rendered string equals the graph's decimal string,
- *   byte-for-byte; attribution renders only from the manifest.
+ *   byte-for-byte; attribution renders only from the manifest;
+ * - no enum code string renders in the run permalink's layer-1 visible text
+ *   (reader-first plan Task 4): the front door reads plain language, enum
+ *   codes live only inside disclosures or title text.
  */
 
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
+import { outcomeSentence } from '../../src/components/evidence/status';
 import { canonicalJson, rawHash } from '../../src/lib/canonical';
 import { migrate, openDb } from '../../src/lib/db/client';
+import { ENUM_TOKENS, layer1VisibleText } from '../reader/layer1';
 import { fetchPage, harnessDbUrl } from './harness';
 import {
   task55Delivery,
@@ -35,6 +40,7 @@ import {
   task55Note,
   task55SeedArtifact,
   task55SeedRun,
+  task55Sha,
   TASK55_SPARKLINE,
 } from './task55-fixtures';
 
@@ -195,7 +201,7 @@ describe('§5 matrix through real routes (Task 55)', () => {
     const html = await body(`/runs/${RUN_FAILED_QUIET}/`);
     expect(html).toContain(`<title>${RUN_FAILED_QUIET} — CONTEXT_SUFFICIENT</title>`);
     expect(html).toContain('data-testid="status-panel"');
-    expect(html).toContain('Run lifecycle FAILED'); // the operational panel states the lifecycle
+    expect(html).toContain('The run failed'); // the operational panel states the lifecycle in plain words
     const row = html.slice(
       html.indexOf('data-testid="delivery-row"'),
       html.indexOf('data-testid="provenance-footer"'),
@@ -338,6 +344,133 @@ describe('§5 matrix through real routes (Task 55)', () => {
     }
     // The sparkline's inlined fact wrap participates on the same terms.
     expect(html).toContain('data-fact-id="F-move-return"');
+  });
+
+  it('the outcome sentence renders above the verdict strip on every fixture view', async () => {
+    const cases: Array<[string, string]> = [
+      [
+        RUN_MOVE,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [RUN_QUIET, outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: true })],
+      [
+        RUN_REPLAY,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [
+        RUN_DEMO,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [
+        RUN_FAILURE,
+        outcomeSentence({
+          lifecycle: 'FAILED',
+          verdict: 'NOT_EVALUATED',
+          terminalFailure: 'DEPENDENCY_UNAVAILABLE',
+          quiet: false,
+        }),
+      ],
+    ];
+    for (const [runId, expected] of cases) {
+      const html = await body(`/runs/${runId}/`);
+      const zone = html.slice(html.indexOf('data-testid="zone-status"'));
+      const oi = zone.indexOf('data-testid="outcome-sentence"');
+      const viRaw = zone.indexOf('data-testid="verdict-strip"');
+      const vi = viRaw < 0 ? -1 : zone.lastIndexOf('<section', viRaw);
+      expect(oi, runId).toBeGreaterThan(-1);
+      expect(vi, runId).toBeGreaterThan(oi); // outcome sentence leads zone 1
+      const sentence = zone
+        .slice(zone.indexOf('>', oi) + 1, vi)
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      expect(sentence, runId).toBe(expected);
+    }
+  });
+
+  it('the config summary is visible with the full config and config_hash inside the disclosure', async () => {
+    const html = await body(`/runs/${RUN_MOVE}/`);
+    const zone = html.slice(
+      html.indexOf('data-testid="zone-status"'),
+      html.indexOf('data-testid="zone-evidence"'),
+    );
+    const layer1 = zone
+      .slice(0, zone.indexOf('data-testid="config-disclosure"'))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // The summary line is visible at layer 1 — two-part truthful cadence:
+    // what the hash-pinned config registered + the live scheduler cadence.
+    expect(layer1).toContain('Registered: every 15 min');
+    expect(layer1).toContain('Live schedule: every 8 hours (00:00/08:00/16:00 UTC), live since 2026-12-09');
+    expect(layer1).not.toContain('checked every 15 min (:00/:15/:30/:45 UTC).');
+    // The config_hash enum label is demoted into the disclosure.
+    expect(layer1).not.toContain('config_hash');
+    const disclosure = zone.slice(zone.indexOf('data-testid="config-disclosure"'));
+    expect(disclosure).toContain('config_hash');
+    // Native details, closed by default (no client JS); print route renders it open.
+    expect(zone).toMatch(/<details data-testid="config-disclosure">/);
+    expect(zone).not.toMatch(/<details[^>]*open[^>]*data-testid="config-disclosure"/);
+    const print = await body(`/runs/${RUN_MOVE}/print`);
+    expect(print).toMatch(/<details data-testid="config-disclosure" open/);
+    expect(html).not.toMatch(/<script/i);
+  });
+
+  it('the print route renders every disclosure open with hashes intact', async () => {
+    const print = await body(`/runs/${RUN_MOVE}/print`);
+    // SPEC-FE §7: citation permalinks leave with hashes intact, zero client JS
+    // — every disclosure server-renders with the `open` attribute.
+    for (const testId of ['config-disclosure', 'provenance-disclosure', 'acquisition-disclosure']) {
+      expect(
+        print.match(new RegExp(`<details data-testid="${testId}" open`)),
+        `${testId} renders open on the print route`,
+      ).toBeTruthy();
+    }
+    // Citation chips are their own <details> (class/aria-first tag order, so
+    // not covered by the loop above) — every chip must render open or print
+    // hides the hash it carries.
+    const chipTags = print.match(/<details[^>]*data-testid="citation-chip"[^>]*>/g) ?? [];
+    expect(chipTags.length, 'citation chips rendered on print').toBeGreaterThan(0);
+    for (const tag of chipTags) {
+      expect(tag, 'citation chip renders open on the print route').toMatch(/\sopen(?=[\s>])/);
+    }
+    // Full hashes, never truncated in the print HTML (config hash lives inside
+    // the config disclosure; run/graph/note/manifest hashes in the footer).
+    const manifest = task55Manifest({ runId: RUN_MOVE, verdict: 'CONTEXT_SUFFICIENT', mode: 'LIVE', kind: 'move' }) as {
+      run_hash: string;
+      graph_hash: string;
+      note_hash: string;
+      config_hash: string;
+      stored_keys: { manifest: string };
+    };
+    for (const hash of [
+      manifest.run_hash,
+      manifest.graph_hash,
+      manifest.note_hash,
+      manifest.config_hash,
+      manifest.stored_keys.manifest,
+    ]) {
+      expect(print).toContain(hash);
+    }
+    // A citation chip's full raw hash (never truncated in the code element).
+    expect(print).toContain(task55Sha('raw-1'));
+    // Zero client JS and zero inline styling on the print surface.
+    expect(print).not.toMatch(/<script/i);
+    expect(print).not.toMatch(/<style/i);
+    expect(print).not.toMatch(/style=/i);
+  });
+
+  it('no enum code string renders in the run permalink\u2019s layer-1 visible text', async () => {
+    for (const runId of [RUN_MOVE, RUN_QUIET, RUN_REPLAY, RUN_DEMO, RUN_FAILURE]) {
+      const visible = layer1VisibleText(await body(`/runs/${runId}/`));
+      expect(visible.length, `${runId} renders layer-1 text`).toBeGreaterThan(0);
+      for (const token of ENUM_TOKENS) {
+        expect(
+          visible.includes(token),
+          `${runId}: enum token "${token}" leaked into layer-1 visible text:\n${visible}`,
+        ).toBe(false);
+      }
+    }
   });
 
   it('attribution renders only from the manifest: tampering the manifest changes the render', async () => {

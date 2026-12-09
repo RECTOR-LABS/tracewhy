@@ -6,7 +6,7 @@
  * inside the labeled SOURCE TEXT block (§4.7); attribution arrives as a prop
  * (FR-24), never authored here. Zero-JS register. */
 import type { Event } from '../../lib/entities';
-import { statusClass, type StatusKind } from './status';
+import { readerLabel, statusClass, type StatusKind } from './status';
 import SourceTextBlock from './SourceTextBlock.astro';
 
 interface Props {
@@ -24,13 +24,13 @@ const badgeOf = (relation: Event['time_relation']): { kind: StatusKind; label: s
   switch (relation) {
     case 'BEFORE_MOVE':
     case 'DURING_MOVE':
-      return { kind: 'info', label: relation, cannotExplain: false };
+      return { kind: 'info', label: readerLabel(relation), cannotExplain: false };
     case 'AFTER_MOVE':
     case 'TIME_UNKNOWN':
       // Visible non-eligibility marker: warning tone + explicit sentence.
-      return { kind: 'warning', label: relation, cannotExplain: true };
+      return { kind: 'warning', label: readerLabel(relation), cannotExplain: true };
     case 'QUIET_BASELINE':
-      return { kind: 'neutral', label: relation, cannotExplain: false };
+      return { kind: 'neutral', label: readerLabel(relation), cannotExplain: false };
   }
 };
 
@@ -54,9 +54,10 @@ const chronological = [...events].sort((a, b) => {
             <div class="flex flex-wrap items-center gap-2">
               <span
                 class:list={[
-                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-2xs font-medium',
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-sans text-2xs font-medium',
                   tone.chip,
                 ]}
+                title={ev.time_relation}
               >
                 <Fragment set:html={tone.icon} />
                 {badge.label}

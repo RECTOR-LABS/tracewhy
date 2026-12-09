@@ -55,6 +55,10 @@ export class FakeClock implements Clock {
 }
 
 export const PRODUCTION_TICK_INTERVAL_MS = 8 * 60 * 60 * 1000;
+/** Human description of the LIVE production schedule (display only — never
+ * used for scheduling math). Update this line alongside
+ * PRODUCTION_TICK_INTERVAL_MS whenever the live cadence changes. */
+export const PRODUCTION_TICK_DESCRIPTION = 'every 8 hours (00:00/08:00/16:00 UTC), live since 2026-12-09';
 const DEMO_ADVANCE_MS = 60 * 1000;
 
 /**
