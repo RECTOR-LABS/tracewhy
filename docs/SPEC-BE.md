@@ -86,7 +86,7 @@ Empirical go/no-go checks against current services. **All gates pass before any 
 ### Scheduling and storage
 
 - Each tick is **one stateless serverless function invocation** on Vercel; durable state lives entirely in Turso/libSQL (transactions, foreign keys, unique publication constraints). No filesystem writes anywhere in production.
-- Production cadence: Vercel Cron (Pro, minute-level supported) every 15 minutes at :00/:15/:30/:45 UTC, invoking the tick function; the judge-only 60-second profile is visibly different, invoked explicitly via an authenticated manual tick-trigger route, and never presented as production.
+- Production cadence: Vercel Cron every 8 hours (00:00/08:00/16:00 UTC, `0 0,8,16 * * *`) per the 2026-12-09 RECTOR directive, invoking the tick function; the judge-only 60-second profile is visibly different, invoked explicitly via an authenticated manual tick-trigger route, and never presented as production.
 - Tick key: `tracewhy:v1:jup:{scheduled_at}`. Target lease prevents concurrent active runs; heartbeat plus expiry, enforced in Turso transactions.
 - **Database time is authoritative for scheduling**; host time recorded only for diagnostics.
 - Artifacts stored as bytes keyed by content hash in Turso; a database record for every stored object. Large licensed raw bodies may additionally be stored in Vercel Blob keyed by the same hash (§19) — never on a serverless filesystem.

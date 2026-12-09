@@ -478,7 +478,7 @@ describe('markMissedTicks', () => {
         args: [instantAt(0)],
       });
 
-      clock.advance(75 * 60 + 1); // five 15-minute boundaries have passed
+      clock.advance(5 * 8 * 60 * 60 + 1); // five 8-hour boundaries have passed
       expect(await markMissedTicks(db, clock)).toBe(5);
       expect(await runCount(db)).toBe(1); // no runs created for missed ticks
 
@@ -486,13 +486,13 @@ describe('markMissedTicks', () => {
         'SELECT tick_key, scheduled_at FROM skipped_ticks ORDER BY scheduled_at',
       );
       expect(rs.rows.map((row) => String(row.scheduled_at))).toEqual([
-        instantAt(15),
-        instantAt(30),
-        instantAt(45),
-        instantAt(60),
-        instantAt(75),
+        instantAt(480),
+        instantAt(960),
+        instantAt(1440),
+        instantAt(1920),
+        instantAt(2400),
       ]);
-      expect(String(rs.rows[0]?.tick_key)).toBe(tickKey(instantAt(15)));
+      expect(String(rs.rows[0]?.tick_key)).toBe(tickKey(instantAt(480)));
 
       expect(await markMissedTicks(db, clock)).toBe(0); // idempotent
     } finally {
@@ -516,22 +516,22 @@ describe('markMissedTicks', () => {
         sql: 'UPDATE scheduler_state SET active_run_id = NULL, lease_owner = NULL, lease_expires_at = NULL, last_completed_tick = ? WHERE state_id = 1',
         args: [instantAt(0)],
       });
-      clock.advance(16 * 60);
+      clock.advance(8 * 60 * 60 + 1); // t=08:00:01
       const second = await createRun(
         db,
-        createRunInput(tickKey(instantAt(15)), instantAt(15), clock),
+        createRunInput(tickKey(instantAt(480)), instantAt(480), clock),
       );
       expect(second.disposition).toBe('NEW_TICK_PUBLISH');
 
-      clock.advance(45 * 60); // t=01:01 — three boundaries since the :15 run
+      clock.advance(24 * 60 * 60); // t=32:01 — three boundaries since the 08:00 run
       expect(await markMissedTicks(db, clock)).toBe(3);
       const rs = await db.execute(
         'SELECT scheduled_at FROM skipped_ticks ORDER BY scheduled_at',
       );
       expect(rs.rows.map((row) => String(row.scheduled_at))).toEqual([
-        instantAt(30),
-        instantAt(45),
-        instantAt(60),
+        instantAt(960),
+        instantAt(1440),
+        instantAt(1920),
       ]);
     } finally {
       db.close();

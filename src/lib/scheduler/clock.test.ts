@@ -15,7 +15,7 @@ import {
   tickKey,
 } from './clock';
 
-const INTERVAL_MS = 15 * 60 * 1000;
+const INTERVAL_MS = 8 * 60 * 60 * 1000;
 
 describe('SystemClock', () => {
   it('reads the host instant', () => {
@@ -54,28 +54,29 @@ describe('FakeClock', () => {
 });
 
 describe('computeNextTick', () => {
-  it('lands on the next :00/:15/:30/:45 UTC anchor from inside an interval', () => {
+  it('lands on the next 00:00/08:00/16:00 UTC anchor from inside an interval', () => {
     expect(computeNextTick(new Date('2026-12-05T00:00:00.001Z')).toISOString()).toBe(
-      '2026-12-05T00:15:00.000Z',
+      '2026-12-05T08:00:00.000Z',
     );
-    expect(computeNextTick(new Date('2026-12-05T00:14:59.999Z')).toISOString()).toBe(
-      '2026-12-05T00:15:00.000Z',
+    expect(computeNextTick(new Date('2026-12-05T06:14:59.999Z')).toISOString()).toBe(
+      '2026-12-05T08:00:00.000Z',
     );
-    expect(computeNextTick(new Date('2026-12-05T00:30:01.000Z')).toISOString()).toBe(
-      '2026-12-05T00:45:00.000Z',
+    expect(computeNextTick(new Date('2026-12-05T08:00:01.000Z')).toISOString()).toBe(
+      '2026-12-05T16:00:00.000Z',
     );
-    expect(computeNextTick(new Date('2026-12-05T00:47:12.500Z')).toISOString()).toBe(
-      '2026-12-05T01:00:00.000Z',
+    expect(computeNextTick(new Date('2026-12-05T15:47:12.500Z')).toISOString()).toBe(
+      '2026-12-05T16:00:00.000Z',
     );
   });
 
-  it('lands on each of the four anchors from a minute past each of them', () => {
+  it('lands on each of the three anchors from a minute past each of them', () => {
     const base = Date.UTC(2026, 11, 5, 0, 0, 0, 0);
-    for (const anchorMinute of [0, 15, 30, 45]) {
-      const instant = new Date(base + (anchorMinute + 1) * 60 * 1000);
+    for (const anchorHour of [0, 8, 16]) {
+      const instant = new Date(base + (anchorHour + 1) * 60 * 60 * 1000);
       const next = computeNextTick(instant);
       expect(next.getTime() % INTERVAL_MS).toBe(0);
-      expect(next.getUTCMinutes() % 15).toBe(0);
+      expect(next.getUTCHours() % 8).toBe(0);
+      expect(next.getUTCMinutes()).toBe(0);
       expect(next.getUTCSeconds()).toBe(0);
       expect(next.getUTCMilliseconds()).toBe(0);
       expect(next.getTime()).toBeGreaterThan(instant.getTime());
@@ -83,13 +84,13 @@ describe('computeNextTick', () => {
   });
 
   it('returns the following boundary when now is exactly on an anchor', () => {
-    expect(computeNextTick(new Date('2026-12-05T00:15:00.000Z')).toISOString()).toBe(
-      '2026-12-05T00:30:00.000Z',
+    expect(computeNextTick(new Date('2026-12-05T08:00:00.000Z')).toISOString()).toBe(
+      '2026-12-05T16:00:00.000Z',
     );
   });
 
   it('crosses the UTC day boundary onto the next :00', () => {
-    expect(computeNextTick(new Date('2026-12-05T23:46:00.000Z')).toISOString()).toBe(
+    expect(computeNextTick(new Date('2026-12-05T16:01:00.000Z')).toISOString()).toBe(
       '2026-12-06T00:00:00.000Z',
     );
   });
@@ -97,7 +98,7 @@ describe('computeNextTick', () => {
   it('advances the demo profile by exactly 60 seconds', () => {
     const now = new Date('2026-12-05T00:02:30.250Z');
     expect(computeNextTick(now, 'demo').toISOString()).toBe('2026-12-05T00:03:30.250Z');
-    expect(computeNextTick(now).toISOString()).toBe('2026-12-05T00:15:00.000Z');
+    expect(computeNextTick(now).toISOString()).toBe('2026-12-05T08:00:00.000Z');
   });
 });
 

@@ -31,6 +31,8 @@
 **Status:** builder recommendation, ratification pending; supplement adoption closed by G12 evidence (reject, 2026-12-05).
 **Consequences.** 15-minute polling cadence; replay and negative tests stay byte-deterministic; a G12 rejection costs nothing (REST unaffected); build-tooling note: CoinGecko Docs MCP + Agent Skill used during the build, runtime stays plain REST.
 
+> **2026-12-09 amendment (RECTOR directive):** production tick cadence 15 min → 8 h (OpenRouter cost control during the hackathon window); scheduler boundary model updated to match; hard stop planned after hackathon judging finishes.
+
 ## ADR-3 — Read-only agency boundary (and the FalseFill parking lineage)
 
 **Decision.** TraceWhy never trades, signs, holds keys, moves funds, or takes policy action. No trade execution, signing, funded swaps, Squads, multisig, signing Blinks, or policy action — in MVP, v1, or any later phase. Autonomy is made *visible* instead: unattended scheduled runs with stage progression, restart recovery, and outbound push delivery (Telegram-only in the hackathon slice — see ADR-9; multi-channel from v1), so the artifact arrives somewhere a person actually is.
