@@ -17,6 +17,7 @@ import {
   STATUS_PHRASES,
   TERMINAL_FAILURES,
   outcomeSentence,
+  readerLabel,
   sourceLabel,
   statusClass,
   type OutcomeInput,
@@ -87,17 +88,32 @@ describe('STATUS_PHRASES — §12 human-phrase table', () => {
   });
 });
 
+/** Strips tags: the visible text layer (attributes like title= vanish with them). */
+function visible(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 describe('StatusPanel — operational panel ends the scroll', () => {
-  it('every TerminalFailure renders token, §12 phrase, icon and the no-note sentence', async () => {
+  it('every TerminalFailure renders the plain phrase first with the enum only in the title', async () => {
     for (const token of TERMINAL_FAILURES) {
       const html = await render(StatusPanel, {
         terminalFailure: token,
         meaning: 'The run stopped before publication.',
       });
       expect(html).toContain(`data-terminal-failure="${token}"`);
-      expect(html).toContain(token);
-      expect(html).toContain(STATUS_PHRASES[token]);
-      expect(html).toContain('<svg');
+      expect(html).not.toContain('data-testid="panel-phrase"');
+      expect(html).not.toContain('data-testid="panel-token"');
+      expect(html).toContain(`title="${token} — ${STATUS_PHRASES[token]}"`);
+      const text = visible(html);
+      expect(text).toContain(STATUS_PHRASES[token]);
+      expect(text).not.toContain(token);
+      // Plain phrase leads; the meaning sentence follows.
+      expect(text.indexOf(STATUS_PHRASES[token])).toBeLessThan(
+        text.indexOf('The run stopped before publication.'),
+      );
       expect(html).toContain('No evidence-based explanatory note exists for this run');
     }
   });
@@ -133,70 +149,80 @@ describe('StatusPanel — operational panel ends the scroll', () => {
   });
 });
 
-describe('VerdictStrip — every §5 row renders its label + icon', () => {
-  const cases: Array<[string, string, Record<string, string | boolean>, string]> = [
-    // [test name, expected label, props, expected token]
-    [
-      'all 8 TerminalFailure strips render error label + icon + the failure token',
-      'Operational failure',
-      { verdict: 'NOT_EVALUATED', terminalFailure: 'STALE_DATA' },
-      'STALE_DATA',
-    ],
-    [
-      'quiet tick renders the quiet label',
-      'Quiet tick',
-      { verdict: 'CONTEXT_SUFFICIENT', causeStatus: 'NO_CONFIGURED_MOVE' },
-      'NO_CONFIGURED_MOVE',
-    ],
-    [
-      'INSUFFICIENT_EVIDENCE renders the warning label',
-      'Insufficient evidence',
-      { verdict: 'INSUFFICIENT_EVIDENCE' },
-      'INSUFFICIENT_EVIDENCE',
-    ],
-    [
-      'CONTEXT_SUFFICIENT + CAUSE_UNKNOWN renders success + cause-unknown chip',
-      'Context sufficient',
-      { verdict: 'CONTEXT_SUFFICIENT', causeStatus: 'CAUSE_UNKNOWN' },
-      'CAUSE_UNKNOWN',
-    ],
-    [
-      'missing news renders the disclosed chip',
-      'Context sufficient',
-      { verdict: 'CONTEXT_SUFFICIENT', sourcesMissing: true },
-      'sources missing (disclosed)',
-    ],
-    [
-      'NOT_EVALUATED without a named failure never renders as success',
-      'Operational failure',
-      { verdict: 'NOT_EVALUATED' },
-      'NOT_EVALUATED',
-    ],
-  ];
-
-  for (const [name, label, props, token] of cases) {
-    it(name, async () => {
+describe('VerdictStrip — plain labels first, enum tokens demoted to titles', () => {
+  it('all 8 TerminalFailure strips render the plain label + phrase with the enum only in the title', async () => {
+    for (const token of TERMINAL_FAILURES) {
       const html = await render(VerdictStripAstro, {
-        ...props,
+        verdict: 'NOT_EVALUATED',
+        terminalFailure: token,
         asOf: '2026-12-08T12:00:00Z',
-        configHashShort: '9f2ac1d4',
       });
-      expect(html).toContain(label);
+      expect(html).toContain('data-testid="strip-label"');
+      expect(html).toContain('Operational failure');
       expect(html).toContain('<svg');
-      expect(html).toContain(token);
-    });
-  }
+      expect(visible(html)).toContain(STATUS_PHRASES[token]);
+      expect(visible(html)).not.toContain(token);
+      expect(html).toContain(`title="${token} — ${STATUS_PHRASES[token]}"`);
+    }
+  });
 
-  it('NOT_EVALUATED with no terminalFailure carries no success encoding', async () => {
+  it('quiet tick renders the plain quiet label with the enum only in the title', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'CONTEXT_SUFFICIENT',
+      causeStatus: 'NO_CONFIGURED_MOVE',
+      asOf: '2026-12-08T12:00:00Z',
+    });
+    expect(html).toContain('data-testid="strip-label"');
+    expect(html).toContain('Quiet tick');
+    expect(visible(html)).toContain(STATUS_PHRASES.NO_CONFIGURED_MOVE);
+    expect(visible(html)).not.toContain('NO_CONFIGURED_MOVE');
+    expect(html).toContain(`title="NO_CONFIGURED_MOVE — ${STATUS_PHRASES.NO_CONFIGURED_MOVE}"`);
+  });
+
+  it('INSUFFICIENT_EVIDENCE renders the warning label with the enum only in the title', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'INSUFFICIENT_EVIDENCE',
+      asOf: '2026-12-08T12:00:00Z',
+    });
+    expect(html).toContain('Insufficient evidence');
+    expect(visible(html)).toContain(STATUS_PHRASES.INSUFFICIENT_EVIDENCE);
+    expect(visible(html)).not.toContain('INSUFFICIENT_EVIDENCE');
+    expect(html).toContain(`title="INSUFFICIENT_EVIDENCE — ${STATUS_PHRASES.INSUFFICIENT_EVIDENCE}"`);
+  });
+
+  it('CONTEXT_SUFFICIENT + CAUSE_UNKNOWN renders success + the plain cause-unknown chip', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'CONTEXT_SUFFICIENT',
+      causeStatus: 'CAUSE_UNKNOWN',
+      asOf: '2026-12-08T12:00:00Z',
+    });
+    expect(html).toContain('Context sufficient');
+    expect(html).toContain('Cause unknown');
+    expect(html).toContain('title="CAUSE_UNKNOWN — the evidence does not support a defensible single cause"');
+    expect(visible(html)).not.toContain('CAUSE_UNKNOWN');
+  });
+
+  it('missing news renders the disclosed chip', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'CONTEXT_SUFFICIENT',
+      sourcesMissing: true,
+      asOf: '2026-12-08T12:00:00Z',
+    });
+    expect(html).toContain('Context sufficient');
+    expect(html).toContain('sources missing (disclosed)');
+  });
+
+  it('NOT_EVALUATED with no terminalFailure carries no success encoding and keeps the token out of the text layer', async () => {
     const html = await render(VerdictStripAstro, {
       verdict: 'NOT_EVALUATED',
       asOf: '2026-12-08T12:00:00Z',
-      configHashShort: '9f2ac1d4',
     });
     expect(html).toContain('Operational failure');
     expect(html).toContain('<svg');
     expect(html).not.toContain('Context sufficient');
     expect(html).toContain('data-status-kind="error"');
+    expect(visible(html)).not.toContain('NOT_EVALUATED');
+    expect(html).toContain('title="NOT_EVALUATED"');
   });
 
   it('all 8 TerminalFailure codes render through the strip', async () => {
@@ -205,21 +231,27 @@ describe('VerdictStrip — every §5 row renders its label + icon', () => {
         verdict: 'NOT_EVALUATED',
         terminalFailure: token,
         asOf: '2026-12-08T12:00:00Z',
-        configHashShort: '9f2ac1d4',
       });
       expect(html).toContain('Operational failure');
       expect(html).toContain(STATUS_PHRASES[token]);
     }
   });
 
-  it('renders the as_of timestamp and config hash short form in monospace', async () => {
+  it('the strip no longer carries the config hash', async () => {
     const html = await render(VerdictStripAstro, {
       verdict: 'CONTEXT_SUFFICIENT',
       asOf: '2026-12-08T12:00:00Z',
-      configHashShort: '9f2ac1d4',
     });
-    expect(html).toContain('2026-12-08T12:00:00Z');
-    expect(html).toContain('9f2ac1d4');
+    expect(html).not.toContain('9f2ac1d4');
+    expect(html).not.toContain('strip-config-hash');
+  });
+
+  it('renders the freshness line as Checked {as_of}', async () => {
+    const html = await render(VerdictStripAstro, {
+      verdict: 'CONTEXT_SUFFICIENT',
+      asOf: '2026-12-08T12:00:00Z',
+    });
+    expect(html).toContain('Checked 2026-12-08T12:00:00Z');
   });
 });
 
@@ -287,6 +319,17 @@ describe('RunTimelineStrip — one block per dimension', () => {
     expect((html.match(/data-token="QUIET"/g) ?? []).length).toBe(4);
   });
 
+  it('timeline strip tooltips and aria-labels read plain stage names', async () => {
+    const html = await render(RunTimelineStrip, {
+      states: [{ dim: 'TRIGGERED', token: 'SUCCEEDED' }],
+    });
+    expect(html).toContain('aria-label="scheduled tick fired: succeeded"');
+    expect(html).toContain('data-dim="TRIGGERED"');
+    // The raw enum survives only in the data attributes, never the text layer.
+    expect(visible(html)).not.toContain('TRIGGERED');
+    expect(html).not.toContain('>TRIGGERED');
+  });
+
   it('tooltips are static and focus-reachable (tabindex, no client JS)', async () => {
     const html = await render(RunTimelineStrip, {
       states: [{ dim: 'acquire', token: 'SUCCEEDED' }],
@@ -343,7 +386,6 @@ describe('Zero-JS register — no emoji anywhere (Lucide only)', () => {
         verdict: 'CONTEXT_SUFFICIENT',
         causeStatus: 'CAUSE_UNKNOWN',
         asOf: '2026-12-08T12:00:00Z',
-        configHashShort: '9f2ac1d4',
       }),
       render(Banner, { kind: 'REPLAY', originalRunId: 'run-1' }),
       render(Banner, { kind: 'DEMO' }),
@@ -371,6 +413,14 @@ describe('READER_LABELS — exhaustive over the entity unions', () => {
         expect(READER_LABELS[code], `missing label for ${code}`).toBeTruthy();
       }
     }
+  });
+
+  it('readerLabel falls back to verbatim on non-own keys like constructor', () => {
+    expect(readerLabel('constructor')).toBe('constructor');
+    // The outcomeSentence failure-table lookup is guarded the same way.
+    expect(
+      outcomeSentence({ lifecycle: 'FAILED', verdict: null, terminalFailure: 'constructor', quiet: false }),
+    ).toBe('This run ended without reaching a verdict, so no explanatory note was published.');
   });
 
   it('contains no key outside the unions', () => {

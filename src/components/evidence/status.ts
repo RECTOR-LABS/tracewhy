@@ -116,6 +116,7 @@ export const READER_LABELS: Record<string, string> = {
   NULL: 'absent',
   NOT_RETURNED: 'not returned',
   STALE: 'stale',
+  // (QUIET_BASELINE shared with TimeRelation above; TRUNCATED shared with MissingDataCode above)
   TRUNCATED: 'truncated',
   UNSUPPORTED: 'unsupported',
   PROVIDER_ERROR: 'provider error',
@@ -146,7 +147,7 @@ export const READER_LABELS: Record<string, string> = {
 
 /** `READER_LABELS[code] ?? code` — an unknown free-string renders verbatim, never hidden. */
 export function readerLabel(code: string): string {
-  return READER_LABELS[code] ?? code;
+  return Object.hasOwn(READER_LABELS, code) ? READER_LABELS[code] : code;
 }
 
 /** Closed citation-chip labels; first substring hit wins (`trades` before `pools`: a trades URL contains both). */
@@ -218,7 +219,7 @@ const SOURCES_MISSING_SENTENCE =
 export function outcomeSentence(input: OutcomeInput): string {
   if (input.lifecycle === 'RUNNING') return 'Run in progress — nothing is published yet.';
   if (input.lifecycle === 'FAILED') {
-    if (input.terminalFailure && FAILURE_SENTENCES[input.terminalFailure]) {
+    if (input.terminalFailure && Object.hasOwn(FAILURE_SENTENCES, input.terminalFailure)) {
       return FAILURE_SENTENCES[input.terminalFailure];
     }
     return 'This run ended without reaching a verdict, so no explanatory note was published.';

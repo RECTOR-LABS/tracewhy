@@ -25,6 +25,7 @@
 
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
+import { outcomeSentence } from '../../src/components/evidence/status';
 import { canonicalJson, rawHash } from '../../src/lib/canonical';
 import { migrate, openDb } from '../../src/lib/db/client';
 import { fetchPage, harnessDbUrl } from './harness';
@@ -338,6 +339,71 @@ describe('§5 matrix through real routes (Task 55)', () => {
     }
     // The sparkline's inlined fact wrap participates on the same terms.
     expect(html).toContain('data-fact-id="F-move-return"');
+  });
+
+  it('the outcome sentence renders above the verdict strip on every fixture view', async () => {
+    const cases: Array<[string, string]> = [
+      [
+        RUN_MOVE,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [RUN_QUIET, outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: true })],
+      [
+        RUN_REPLAY,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [
+        RUN_DEMO,
+        outcomeSentence({ lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true }),
+      ],
+      [
+        RUN_FAILURE,
+        outcomeSentence({
+          lifecycle: 'FAILED',
+          verdict: 'NOT_EVALUATED',
+          terminalFailure: 'DEPENDENCY_UNAVAILABLE',
+          quiet: false,
+        }),
+      ],
+    ];
+    for (const [runId, expected] of cases) {
+      const html = await body(`/runs/${runId}/`);
+      const zone = html.slice(html.indexOf('data-testid="zone-status"'));
+      const oi = zone.indexOf('data-testid="outcome-sentence"');
+      const viRaw = zone.indexOf('data-testid="verdict-strip"');
+      const vi = viRaw < 0 ? -1 : zone.lastIndexOf('<section', viRaw);
+      expect(oi, runId).toBeGreaterThan(-1);
+      expect(vi, runId).toBeGreaterThan(oi); // outcome sentence leads zone 1
+      const sentence = zone
+        .slice(zone.indexOf('>', oi) + 1, vi)
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      expect(sentence, runId).toBe(expected);
+    }
+  });
+
+  it('the config summary is visible with the full config and config_hash inside the disclosure', async () => {
+    const html = await body(`/runs/${RUN_MOVE}/`);
+    const zone = html.slice(
+      html.indexOf('data-testid="zone-status"'),
+      html.indexOf('data-testid="zone-evidence"'),
+    );
+    const layer1 = zone
+      .slice(0, zone.indexOf('data-testid="config-disclosure"'))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // The summary line is visible at layer 1.
+    expect(layer1).toContain('Watching jupiter-exchange-solana on meteora_dlmm (solana); checked every 15min (:00/:15/:30/:45 UTC).');
+    // The config_hash enum label is demoted into the disclosure.
+    expect(layer1).not.toContain('config_hash');
+    const disclosure = zone.slice(zone.indexOf('data-testid="config-disclosure"'));
+    expect(disclosure).toContain('config_hash');
+    // Native details, closed by default (no client JS).
+    expect(zone).toMatch(/<details data-testid="config-disclosure">/);
+    expect(zone).not.toMatch(/<details[^>]*open[^>]*data-testid="config-disclosure"/);
+    expect(html).not.toMatch(/<script/i);
   });
 
   it('attribution renders only from the manifest: tampering the manifest changes the render', async () => {

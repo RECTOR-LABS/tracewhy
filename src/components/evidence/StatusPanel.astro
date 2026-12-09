@@ -15,7 +15,6 @@ interface Props {
 const { terminalFailure, meaning, expected, observed } = Astro.props;
 
 const phrase = STATUS_PHRASES[terminalFailure] ?? '';
-const tokenPhrase = `\u2014 ${phrase}`;
 const tone = statusClass('error');
 ---
 
@@ -25,12 +24,11 @@ const tone = statusClass('error');
   data-testid="status-panel"
   data-terminal-failure={terminalFailure}
 >
-  <p class="flex items-center gap-2">
+  <p class="flex items-center gap-2" title={`${terminalFailure} — ${phrase}`}>
     <span class="text-error-default-content"><Fragment set:html={tone.icon} /></span>
-    <span class="font-mono text-sm font-medium text-error-default-content" data-testid="panel-token"
-      >{terminalFailure}</span
+    <span class="text-sm font-medium text-error-default-content" data-testid="panel-headline"
+      >{phrase}</span
     >
-    <span class="text-xs text-error-muted-content" data-testid="panel-phrase">{tokenPhrase}</span>
   </p>
 
   <p class="mt-2 text-sm leading-relaxed text-content-default" data-testid="panel-meaning"

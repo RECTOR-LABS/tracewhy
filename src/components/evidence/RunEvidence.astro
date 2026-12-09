@@ -27,6 +27,7 @@ import AcquisitionLog from './AcquisitionLog.astro';
 import DeliveryRow from './DeliveryRow.astro';
 import ProvenanceFooter from './ProvenanceFooter.astro';
 import { attributionFor, rowAttribution } from '../../lib/public/attribution';
+import { outcomeSentence } from './status';
 import { loadTargetConfig } from '../../config/target';
 
 type IdentityCheck = Manifest['identity_resolution']['checks'][number];
@@ -59,6 +60,18 @@ const config = {
   profile: run.profile,
   configHash: manifest.config_hash,
 };
+
+/* Zone 1, reader-first: the plain outcome sentence leads; the verdict strip
+ * carries plain pills; config detail demotes into the native disclosure. */
+const outcome = outcomeSentence({
+  lifecycle: run.lifecycle,
+  verdict: manifest.sufficiency_verdict,
+  terminalFailure: run.terminal_failure ?? undefined,
+  causeUnknown: note.cause_unknown === 'CAUSE_UNKNOWN',
+  quiet: graph.moveInterval === null,
+  sourcesMissing: graph.sufficiency.missing_optional.length > 0,
+});
+const configSummary = `Watching ${config.coinId} on ${config.dexFamily} (${config.network}); checked ${schedule}.`;
 
 /* The manifest's acquisition projection is slim (call_id, endpoint,
  * data_as_of, status): the log's retry/truncation chips are absent from it
@@ -156,17 +169,19 @@ for (const observation of graph.observations) {
 }
 
 <section class="flex flex-col gap-3" data-testid="zone-status">
+  <p class="text-sm leading-relaxed text-content-default" data-testid="outcome-sentence"
+    >{outcome}</p
+  >
   <VerdictStrip
     verdict={manifest.sufficiency_verdict}
     causeStatus={note.verdict === 'CONTEXT_SUFFICIENT' && note.cause_unknown === 'CAUSE_UNKNOWN' ? 'CAUSE_UNKNOWN' : undefined}
     asOf={manifest.published_at}
-    configHashShort={manifest.config_hash.slice(0, 8)}
     terminalFailure={run.terminal_failure}
     sourcesMissing={graph.sufficiency.missing_optional.length > 0}
   />
   {timelineStates.length > 0 && <RunTimelineStrip states={timelineStates} />}
-  <div class="flex flex-col gap-3 md:flex-row md:items-start">
-    <ConfigPanel config={config} />
+  <div class="flex flex-col gap-3 md:items-start">
+    <ConfigPanel config={config} summary={configSummary} />
   </div>
   {run.terminal_failure && (
     <StatusPanel
