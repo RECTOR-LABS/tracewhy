@@ -12,6 +12,7 @@ import { defineConfig } from 'astro/config';
 const cspDirectives = [
   "default-src 'none'",
   "img-src 'self'",
+  "media-src 'self' https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com",
   "font-src 'self'",
   "connect-src 'none'",
   "frame-ancestors 'none'",
