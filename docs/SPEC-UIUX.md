@@ -8,13 +8,39 @@
 
 **Evidence receipt, not dashboard.** The artifact should read like a document a professional can cite — one column, calm typography, nothing that invites exploration-for-its-own-sake. No charts that imply analytic depth the evidence does not support; no metric tiles; no dark-pattern urgency. The design's job is to make the reasoning boundary **visible**: facts vs events vs unproven candidates vs unknowns.
 
+**Reader-first hierarchy (binding, supersedes machine-first reading order).** Every run view and the runs index serve the two-layer reader first: a non-expert reads a plain outcome and human sentences at layer 1; a researcher reaches hashes, codes, and raw fields one interaction down. See §"Reader-first hierarchy" below.
+
 ### Three-zone layout (every run view)
 
-1. **Verdict strip** — verdict + cause status + `as_of` + config hash. Answers "what can I conclude?" in one glance.
+1. **Outcome sentence + verdict strip** — a one-sentence plain outcome derived from the typed state (e.g. *"This run could not verify its RPC evidence, so no note was published."*), above the verdict strip: plain-label verdict + cause status + `as_of` (the config hash lives in the run-configuration disclosure and the provenance footer, not in the strip). Answers "what can I conclude?" in one glance.
 2. **Evidence body** — facts / events / hypotheses in the `SPEC-BE.md` §12 taxonomy order (observations → events → candidates). Answers "what is it based on?"
-3. **Provenance footer** — raw/canonical/graph/note hashes, model+prompt versions (or `FALLBACK`), attribution, config hash, publication chain. Answers "can I verify it?"
+3. **Provenance footer** — a native `<details>` disclosure containing the raw/canonical/graph/note hashes, model+prompt versions (or `FALLBACK`), attribution, config hash, publication chain; its closed state reads a short label ("Provenance — hashes and publication chain"). Answers "can I verify it?", one click down.
 
 Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are never dismissible.
+
+## 1a. Reader-first hierarchy
+
+TraceWhy's reading surface serves the **two-layer reader**: layer 1 is for the non-expert (a judge, a crypto-native newsletter reader), layer 2 for the researcher and auditor.
+
+- **Summary first.** Every run view opens with a one-sentence plain outcome derived from the same typed state the code already renders (e.g. *"This run could not verify its RPC evidence, so no note was published."*); the runs index gives each run a plain one-liner. It never claims more than the typed state allows, and it never reads "all good" unless everything is.
+- **A human sentence per item.** Each verdict pill, failure panel, and index row leads with what happened in plain words, then a freshness line ("Checked … ago") where a timestamp exists.
+- **What moves to layer 2 — the dividing line.** Machine-coded material moves: enum code strings, hashes, `config_hash`, raw config and RPC fields, machine identifiers. Human-readable evidence stays at layer 1: note prose, plain facts with sources, labeled numbers, the counterargument, attribution, honesty banners (`REPLAY`, `DEMO SCHEDULE`). A fact never hides; the hash beside it does.
+- **Codes live only in layer 2.** An enum code string (e.g. `INSUFFICIENT_EVIDENCE`, `RPC_UNVERIFIED`) renders only inside a disclosure or `title`, verbatim, with its consequence and next action in the current wording (SPEC-BE §12.6 table). Layer 1 carries the plain label with icon + color.
+- **Reader vocabulary.** Internal terms get reader-facing equivalents at layer 1 and keep their exact names at layer 2 (e.g. an acquisition-log entry's stage name reads plainly; its machine identifier stays in the log).
+- **Status is never color-only.** Icon + plain label + color.
+- **Telemetry leaves the reading surfaces.** Call budgets and counts stay public on the provenance/methodology surface — off run views and the runs index.
+- **Honesty is not softened.** A blocked run says "blocked" in plain words; `REPLAY` and `DEMO SCHEDULE` banners stay visible at layer 1; attribution stays wherever data shows.
+- **Native disclosures only, no client JS.** The script-free rule (§9.2) holds: `<details>` only.
+
+**Run detail (layer 1 / layer 2 split):** stays at layer 1, relabeled per the rules above and never removed — the run-timeline strip (plain stage names; §14: the first thing a judge sees), the note prose, the fact table (plain facts + short source labels on citation chips), the failure panels (plain headline over today's honest copy), the legend. Moves into native `<details>` disclosures — run configuration (a config summary line stays visible; the full config and `config_hash` sit inside), the provenance hash footer (closed state reads "Provenance — hashes and publication chain"), the acquisition log, and raw hashes on citation chips (a closed chip reads a short source label, not "raw hash 3fa9…").
+
+**`/runs` listing:** a plain one-liner per run above/instead of raw identifiers; the config-hash column becomes a disclosure or link; verdict chips show plain labels with the enum only in the detail.
+
+**Print artifact (`/runs/{run_id}/print`).** A closed `<details>` cannot be opened by a print stylesheet without client JS, so the print route server-renders every disclosure with the `open` attribute: the provenance footer and full hashes on citation chips survive in the printed citable artifact (SPEC-FE §7; citation permalinks leave with hashes intact).
+
+**Judge path:** "end on raw hashes" still holds — the judge path **opens** the provenance disclosure, one click, on camera (PRD §7 step 8).
+
+**Precedence.** Where an earlier line of this spec requires machine-coded material in the first view (§1 verdict strip's config hash, §3.2 judge step 1, §12 enum-first label pairs), this section supersedes it and moves that material to layer 2. The same supersession reaches `SPEC-FE.md` component lines where they conflict: §4 verdict-strip content (config hash short form in the strip; enum as the primary label) and §2/§9 runs-index config-hash column render per this section (plain labels at layer 1; hash/code in the disclosure or link); the provenance footer stays a citation target but renders as a disclosure on screen per the run-detail split above. Where an earlier line requires human-readable evidence or preserved hash output (SPEC-FE §7 print hashes), it stands — with the print route rendering disclosures open, per above. `SPEC-BE.md` lines are never superseded by this section.
 
 ## 2. Information architecture
 
@@ -47,14 +73,14 @@ Banners (`REPLAY`, `DEMO SCHEDULE`) sit above zone 1 when applicable and are nev
 
 | Judge-path step | Screen | What proves it |
 |---|---|---|
-| 1. Pre-registered config hash | Run detail header / config panel | JUP coin/mint/pool, schedule, `config_hash` visible before anything runs |
+| 1. Pre-registered config summary | Run detail header / config disclosure | JUP coin/mint/pool and schedule visible before anything runs as a plain config summary; the full configuration and `config_hash` sit inside a native `<details>` the judge opens on camera |
 | 2. `DEMO SCHEDULE` profile starts (ticks invoked via the authenticated manual tick-trigger route) | Terminal + run view badge | Persistent `DEMO SCHEDULE` badge; profile visibly labeled |
 | 3. Fresh tick acquires lease, exactly one run | Run view appears with new `run_id`, `scheduled_at` | Stage progression visible; no manual prompt |
 | 4. Resolve → acquire → classify → verify → graph → verdict → note | Run view zones filling in stage order | Endpoint log with lag checks, candle finality, trade coverage, RPC slot + decoded accounts, graph, sufficiency verdict, one status-appropriate note |
 | 5. Restart/idempotency, no second publication | Terminal + index | Restart log; index still shows one publication for the tick; `RECOVERING`/`RESUME` disposition visible if shown |
 | 6. Non-sufficient fresh run → operational state + labeled replay | Failure panel, then replay view | Operational state named; **no** explanatory note for that run; `REPLAY — recorded evidence, not live` banner; original vs replay timestamps |
 | 7. `CONTEXT_SUFFICIENT` fresh run → evidence note | Run view | Quiet tick and missing-news cases show `CONTEXT_SUFFICIENT + CAUSE_UNKNOWN` as success-shaped honesty, not errors |
-| 8. Hashes + accepted LLM note + fallback/invalid evidence + CoinGecko removal | Provenance footer, evaluation evidence, negative-test terminal | Raw hashes; `NarrationStatus=LLM_ACCEPTED` note; `LLM_REJECTED`→fallback pair; `DEPENDENCY_UNAVAILABLE` only |
+| 8. Hashes + accepted LLM note + fallback/invalid evidence + CoinGecko removal | Provenance disclosure (opened on camera), evaluation evidence, negative-test terminal | Judge clicks the disclosure open; raw hashes shown inside; `NarrationStatus=LLM_ACCEPTED` note; `LLM_REJECTED`→fallback pair; `DEPENDENCY_UNAVAILABLE` only |
 
 ## 4. Visual language
 
@@ -122,7 +148,7 @@ Contrast with the rest of the slate: **ClaimFlow** is a light-default editorial 
 
 | Screen | Zone contents | Key components (SPEC-FE §4) |
 |---|---|---|
-| Runs index | Verdict-per-run table | Mode badges, lifecycle, verdict chips, narration status, hash short links, config hash column |
+| Runs index | Verdict-per-run table | Mode badges, lifecycle, plain one-liner per run, verdict chips with plain labels, narration status, hash short links; config-hash column becomes a disclosure or link (no bare hash in the visible row) |
 | Run permalink | Three zones + banners | Verdict strip · fact table with `data-fact-id` citation chips · events timeline with `TIME_RELATION` badges · hypothesis cards (supporting/contradictory/alternative links, UNPROVEN) · missing-data chips · operational panel (failure states) · SOURCE TEXT blocks · attribution strip · delivery status row (SPEC-FE §4.10) · provenance footer |
 | Replay view | Run permalink + replay apparatus | Banner, accent treatment, original-vs-replay timestamps, original run ID |
 | Print view | Note zone only + footer | Footnoted citations, hash anchors, banner text lines |
@@ -152,7 +178,7 @@ Full normative checklist in `SPEC-FE.md` §6. Design-level commitments: contrast
 
 - Agent sentences come only from the versioned template library (SPEC-BE §16); UI chrome never paraphrases evidence.
 - Empty/unknown states use the exact allowed-language table (SPEC-BE §12.6): "No contemporaneous source was found in the acquired feeds" — never "Nothing happened"; "No configured move was found in closed 15-minute candles" — never "Nothing moved."
-- Status labels pair enum tokens with human phrases everywhere (`RPC_UNVERIFIED — independent onchain verification unavailable`).
+- Status labels are phrase-first: the human phrase is the visible label (e.g. `independent onchain verification unavailable`), and the enum token becomes the detail — rendered inside the item's disclosure or its `title` text, verbatim (`RPC_UNVERIFIED`), never as the layer-1 label (see "Reader-first hierarchy").
 - The word "why" appears only in the product name/question, never in a causal-answer declaration.
 
 ## 13. Push notification copy rules (SPEC-BE §22)

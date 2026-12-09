@@ -23,6 +23,8 @@ The completed job is:
 
 **Positioning against breadth players:** Nansen Agent, Blockworks Monitoring/Intel, and generic chat agents compete on breadth and fluency ("what happened across 700+ sources"). TraceWhy competes on **admissibility** — every number hash-linked, hypotheses explicitly UNPROVEN, "insufficient evidence / unknown" as a first-class output, fail-closed on stale or unverifiable data. One sentence: *TraceWhy is a fail-closed evidence agent for one Solana movement, not a faster research assistant.*
 
+**The reader is the two-layer reader.** The front door (run permalink, runs index) is built for a non-expert — a judge, a crypto-native newsletter reader — who must answer in ten seconds: what is this run, is anything true or publishable, and if not, why not. Layer 1 leads with a plain summary and a human sentence per item; machine-coded material (enum codes, hashes, raw config and RPC fields) moves one interaction down into native disclosures. The researcher/auditor layer — full hashes, config, provenance, methodology — is fully preserved one click away, never removed. `SPEC-UIUX.md` §"Reader-first hierarchy" is the normative statement; the evidence math and fail-closed gates are unchanged.
+
 **Product promise (the nine commitments):** runs on one pre-registered schedule; resolves one coin ID → one mint → one pre-registered pool; acquires bounded CoinGecko evidence; independently verifies chain state via read-only RPC; builds the deterministic evidence graph and sufficiency verdict **before** any model sees evidence; lets the LLM only select approved hypotheses, order, and template sentence IDs; rejects model output that changes numbers, sources, verdicts, or causal certainty; says "insufficient evidence / unknown" when evidence does not support a defensible statement; and publishes a run, graph, and status-appropriate note on **every** tick.
 
 ## 3. Target users and personas
@@ -133,14 +135,14 @@ Exactly the SPEC as written, plus the one re-tiered promotion: **post-publicatio
 
 **The mandatory judge path — the Phase-0 definition of done, preserved verbatim in intent:**
 
-1. Show the pre-registered JUP coin/mint/pool and the schedule **configuration hash**.
+1. Show the pre-registered JUP coin/mint/pool and the schedule — the **configuration summary** (coin ID, exact mint, pool, cadence) is visible on the run surface before anything runs; the full configuration and its `config_hash` sit one click away inside a native `<details>` disclosure (SPEC-UIUX "Reader-first hierarchy").
 2. Start the scheduler in the labeled **`DEMO SCHEDULE`** 60-second profile (ticks invoked explicitly via the authenticated manual tick-trigger route).
 3. Observe one **fresh tick** acquire a DB lease and create exactly one run.
 4. Show resolution, base acquisition, deterministic move classification, any trade-window acquisition, read-only RPC slot/account checks, the **evidence graph**, the **sufficiency verdict**, and one **status-appropriate note**.
 5. Show the durable run record and the restart/idempotency check without a second publication for that tick.
 6. If the fresh run is anything other than `CONTEXT_SUFFICIENT`, show its specified operational state and its non-explanatory status note — no evidence-based explanatory note for that run — then show **one separately recorded JUP replay** with a persistent **`REPLAY — recorded evidence, not live`** banner.
 7. If the fresh run is `CONTEXT_SUFFICIENT`, show its evidence note. A quiet tick and fresh facts with missing news/insights both produce `CONTEXT_SUFFICIENT + CAUSE_UNKNOWN`; they are not failures.
-8. End on **raw hashes**, at least one **accepted LLM-assisted note** from the evaluation set, **fallback/invalid-output evidence**, and the **CoinGecko-removal result**.
+8. End on **raw hashes** — the judge path **opens the provenance disclosure** on camera (one click) to show them — plus at least one **accepted LLM-assisted note** from the evaluation set, **fallback/invalid-output evidence**, and the **CoinGecko-removal result**. The hashes themselves stay fully shown at the end of the path; they simply live inside the disclosure that the judge opens in this step.
 
 The replay is a separate demonstration of recorded evidence — never the fresh run, never evidence of current market state.
 
