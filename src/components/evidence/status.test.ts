@@ -11,7 +11,25 @@ import DeliveryRow from './DeliveryRow.astro';
 import RunTimelineStrip from './RunTimelineStrip.astro';
 import StatusPanel from './StatusPanel.astro';
 import VerdictStripAstro from './VerdictStrip.astro';
-import { STATUS_PHRASES, TERMINAL_FAILURES, statusClass } from './status';
+import {
+  READER_LABELS,
+  STAGE_LABELS,
+  STATUS_PHRASES,
+  TERMINAL_FAILURES,
+  outcomeSentence,
+  sourceLabel,
+  statusClass,
+  type OutcomeInput,
+} from './status';
+import {
+  CoverageState,
+  HypothesisType,
+  MissingDataCode,
+  ObservationClass,
+  RunStage,
+  SufficiencyVerdict,
+  TimeRelation,
+} from '../../lib/entities';
 
 /** Container + render helper (created once per suite run). */
 const container = await AstroContainer.create();
@@ -333,5 +351,129 @@ describe('Zero-JS register — no emoji anywhere (Lucide only)', () => {
       render(DeliveryRow, { deliveryStatus: 'SENT' }),
     ]);
     for (const html of htmls) expect(html).not.toMatch(emoji);
+  });
+});
+
+describe('READER_LABELS — exhaustive over the entity unions', () => {
+  const unions: readonly (readonly string[])[] = [
+    ObservationClass.options,
+    MissingDataCode.options,
+    TimeRelation.options,
+    CoverageState.options,
+    HypothesisType.options,
+    ['FULL'],
+  ];
+  const allowed = new Set(unions.flat());
+
+  it('every enum option has a non-empty plain label', () => {
+    for (const union of unions) {
+      for (const code of union) {
+        expect(READER_LABELS[code], `missing label for ${code}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('contains no key outside the unions', () => {
+    for (const key of Object.keys(READER_LABELS)) {
+      expect(allowed.has(key), `unexpected key ${key}`).toBe(true);
+    }
+  });
+});
+
+describe('STAGE_LABELS — exhaustive over RunStage.options', () => {
+  it('every stage has a non-empty label and no key outside RunStage', () => {
+    for (const stage of RunStage.options) {
+      expect(STAGE_LABELS[stage], `missing label for ${stage}`).toBeTruthy();
+    }
+    const allowed = new Set(RunStage.options);
+    for (const key of Object.keys(STAGE_LABELS)) {
+      expect(allowed.has(key), `unexpected key ${key}`).toBe(true);
+    }
+  });
+});
+
+describe('sourceLabel — endpoints and fallback', () => {
+  it('maps the five substring rows and falls back to subject', () => {
+    expect(sourceLabel('https://api.coingecko.com/api/v3/market_chart?x=1')).toBe(
+      'CoinGecko price series',
+    );
+    expect(sourceLabel('https://api.coingecko.com/api/v3/news')).toBe('CoinGecko news');
+    expect(sourceLabel('https://api.coingecko.com/api/v3/insights')).toBe('CoinGecko insights');
+    expect(sourceLabel('https://api.geckoterminal.com/api/v2/networks/pools/abc')).toBe(
+      'GeckoTerminal pool',
+    );
+    expect(sourceLabel('https://api.geckoterminal.com/api/v2/networks/pools/abc/trades')).toBe(
+      'GeckoTerminal trades',
+    );
+    expect(sourceLabel('https://example.com/other', 'pool depth snapshot')).toBe(
+      'pool depth snapshot',
+    );
+    expect(sourceLabel(undefined)).toBe('source detail');
+    expect(sourceLabel('https://example.com/other')).toBe('source detail');
+  });
+});
+
+describe('outcomeSentence — one sentence per typed state', () => {
+  const FAILURE_SENTENCES: Record<string, string> = {
+    IDENTITY_MISMATCH:
+      'The run resolved a market that disagreed with the pre-registered target, so it stopped and published no explanatory note.',
+    POOL_UNSUPPORTED:
+      'The provider did not offer the pre-registered pool, so the run stopped and published no explanatory note.',
+    DEPENDENCY_UNAVAILABLE:
+      'The market data provider was unreachable, so this run published only a status record.',
+    STALE_DATA: "The run's data was too stale to trust, so no explanatory note was published.",
+    COVERAGE_INSUFFICIENT:
+      'Candle coverage for the window was incomplete, so no explanatory note was published.',
+    THIN_LIQUIDITY:
+      'Pool liquidity sat below the configured floor, so no explanatory note was published.',
+    RPC_UNVERIFIED:
+      'This run could not verify its RPC evidence, so no note was published.',
+    INTERNAL_ERROR:
+      'The run hit an internal error and published no explanatory note.',
+  };
+
+  const enumTokens = new Set<string>([...TERMINAL_FAILURES, ...SufficiencyVerdict.options]);
+
+  it('every terminal failure renders its exact sentence', () => {
+    for (const failure of TERMINAL_FAILURES) {
+      const sentence = outcomeSentence({
+        lifecycle: 'FAILED',
+        verdict: null,
+        terminalFailure: failure,
+        quiet: false,
+      });
+      expect(sentence).toBe(FAILURE_SENTENCES[failure]);
+      for (const token of enumTokens) expect(sentence).not.toContain(token);
+    }
+  });
+
+  it('renders the exact sentence for each remaining typed state', () => {
+    const cases: [OutcomeInput, string][] = [
+      [
+        { lifecycle: 'FAILED', verdict: 'NOT_EVALUATED', quiet: false },
+        'This run ended without reaching a verdict, so no explanatory note was published.',
+      ],
+      [
+        { lifecycle: 'SUCCEEDED', verdict: 'INSUFFICIENT_EVIDENCE', quiet: false },
+        'This run could not gather enough required evidence, so it published a status note instead of an explanation.',
+      ],
+      [
+        { lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: true },
+        'No configured move was found in closed 15-minute candles — the run published a quiet baseline status.',
+      ],
+      [
+        { lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false },
+        'A configured move was found — the note below states what changed, and leaves the cause explicitly unknown.',
+      ],
+      [
+        { lifecycle: 'SUCCEEDED', verdict: 'CONTEXT_SUFFICIENT', quiet: false, sourcesMissing: true },
+        'A configured move was found — the note below states what changed, and leaves the cause explicitly unknown. News and social sources were unavailable, and the note discloses it.',
+      ],
+      [{ lifecycle: 'RUNNING', verdict: null, quiet: false }, 'Run in progress — nothing is published yet.'],
+    ];
+    for (const [input, expected] of cases) {
+      expect(outcomeSentence(input)).toBe(expected);
+      for (const token of enumTokens) expect(outcomeSentence(input)).not.toContain(token);
+    }
   });
 });
