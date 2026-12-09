@@ -17,13 +17,15 @@ import { defineMiddleware } from 'astro:middleware';
  *   `.json` artifact route, `/api/*`, unmatched paths rendered through the
  *   404 route): the full strict policy, replacing Astro's header wholesale.
  */
+const BLOB_MEDIA_SRC = "media-src 'self' https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com";
+
 const STRICT_CSP =
-  "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'";
+  `default-src 'none'; img-src 'self'; ${BLOB_MEDIA_SRC}; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'`;
 
 // Used only when no Astro-generated header exists on an island route (no
 // rendered page to hash): script-src 'self' covers bundled hydration chunks.
 const ISLAND_FALLBACK_CSP =
-  "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'";
+  `default-src 'none'; img-src 'self'; ${BLOB_MEDIA_SRC}; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; frame-ancestors 'none'`;
 
 function islandRegister(pathname: string): boolean {
   const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
