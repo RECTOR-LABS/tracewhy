@@ -9,6 +9,10 @@
  *   serious/critical violations;
  * - the REPLAY banner is a `role="note"` region (announced);
  * - citation chips are keyboard-reachable (`<details>/<summary>` disclosures);
+ * - the same views are re-scanned under `colorScheme: 'dark'` — dark is the
+ *   shipped `:root` theme (tokens.css pins AA on both registers), so the
+ *   register users actually see is scanned, not only Playwright's light
+ *   default;
  * - the island command menu opens and filters under the served CSP —
  *   hydration completes with zero CSP violations in the console;
  * - all three self-hosted fonts load on both registers (`document.fonts.check`
@@ -162,4 +166,35 @@ test.describe('island hydration under the served CSP', () => {
       }
     }
   });
+});
+
+test.describe('dark theme scan — the default register', () => {
+  // Dark is the shipped default: tokens.css holds the dark values in `:root`
+  // and the light palette only applies inside a `prefers-color-scheme: light`
+  // media block, which Playwright's default `colorScheme: 'light'` emulation
+  // selects. Emulating dark here re-runs the identical zero serious/critical
+  // scan against the register users actually see. The view list must mirror
+  // the light scan above one-for-one.
+  test.use({ bypassCSP: true, colorScheme: 'dark' });
+
+  const views: Array<[string, string]> = [
+    ['runs index island', '/runs/'],
+    ['permalink (fresh move)', `/runs/${RUN_MOVE}/`],
+    ['print view', `/runs/${RUN_MOVE}/print`],
+    ['permalink (failure)', `/runs/${RUN_FAILURE}/`],
+    ['permalink (quiet)', `/runs/${RUN_QUIET}/`],
+    ['permalink (replay)', `/runs/${RUN_REPLAY}/`],
+    ['permalink (demo)', `/runs/${RUN_DEMO}/`],
+    ['attribution reference', '/docs/attribution'],
+    ['fail-closed (503)', `/runs/${RUN_ARTIFACTLESS}/`],
+    ['fail-closed (503, print)', `/runs/${RUN_ARTIFACTLESS}/print`],
+  ];
+
+  for (const [name, path] of views) {
+    test(`zero serious/critical axe violations (dark): ${name}`, async ({ page }) => {
+      const result = await scan(page, path);
+      const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      expect(serious, JSON.stringify(serious.map((v) => ({ id: v.id, impact: v.impact })))).toEqual([]);
+    });
+  }
 });
