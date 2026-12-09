@@ -2,7 +2,7 @@
  * Task 43 — scheduler tick routes over the live harness (SPEC-BE §5, §11).
  *
  * The routes compute the tick from database time, so every pipeline-consuming
- * case derives its recorded fixtures from the current quarter-hour anchor
+ * case derives its recorded fixtures from the current interval anchor
  * read through a second connection on the harness's file database (the suite
  * waits until it is safely inside the interval, then rewrites the seam
  * fixtures for exactly that anchor). Assertions pin:
@@ -46,7 +46,7 @@ async function dbNowMs(): Promise<number> {
 }
 
 /**
- * The quarter-hour anchor the route will compute, read late enough after the
+ * The production interval anchor the route will compute, read late enough after the
  * last boundary and early enough before the next one that fixture rewrite →
  * route read cannot straddle a boundary, the demo minute floor cannot
  * collide with the production anchor, and market lag stays < 900 s.
@@ -107,8 +107,13 @@ describe('GET /api/scheduler/tick', () => {
     const holder = await openDb({ url: harnessDbUrl() });
     try {
       // A lease expiring long after the route's dbNow keeps the target busy.
+      // The holder clock sits a full interval past the anchor: the route's
+      // dbNow may sit anywhere in [anchor + 90 s, anchor + PROD_MS - 150 s]
+      // (stableAnchorMs), so the lease's fixed +900 s expiry must clear that
+      // whole window — a smaller offset (the pre-8 h +1 h) expires deep in
+      // the interval and the route takes the lease over instead of skipping.
       await acquireLease(holder, 'tracewhy:v1:jup:foreign-holder', {
-        clock: new FakeClock(new Date(anchorMs + 3_600_000).toISOString()),
+        clock: new FakeClock(new Date(anchorMs + PROD_MS).toISOString()),
       });
       const response = await fetchPage('/api/scheduler/tick', {
         headers: bearer(schedulerTestEnv().cronSecret),
@@ -341,7 +346,7 @@ describe('GET /api/telemetry/lag-refresh', () => {
     expect(lastCompleted).not.toBeNull();
     const completedMs = Date.parse(String(lastCompleted));
     expect(Number.isNaN(completedMs)).toBe(false);
-    expect(completedMs % PROD_MS).toBe(0); // on the quarter-hour grid
+    expect(completedMs % PROD_MS).toBe(0); // on the production tick grid
     expect(telemetry?.['last_accepted_graph_hash']).not.toBeNull();
     expect(telemetry?.['last_publication_hash']).not.toBeNull();
     // last_sufficient_run_* mirrors the runs table exactly — over HTTP the
