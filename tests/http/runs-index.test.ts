@@ -256,7 +256,7 @@ describe('/runs/ island register', () => {
     expect(heroAt).toBeLessThan(islandAt);
     expect(islandAt).toBeLessThan(attributionAt);
     expect(html).toContain(
-      '<video controls preload="metadata" src="https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4"',
+      '<video controls preload="metadata" src="https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4" width="1280" height="800"',
     );
     expect(html).toContain('Demo recording · 2:19.');
   });
