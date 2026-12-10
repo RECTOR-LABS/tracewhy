@@ -244,6 +244,23 @@ describe('/runs/ island register', () => {
     expect(html).toContain('data-testid="runs-index-island"');
   });
 
+  it('renders the demo video in the hero, ahead of the runs island', async () => {
+    const response = await fetchPage('/runs/');
+    const html = await response.text();
+    // First fold: the hero figure (native <video>, zero JS) precedes the
+    // island and the attribution line in DOM order.
+    const heroAt = html.indexOf('data-testid="hero-demo"');
+    const islandAt = html.indexOf('data-testid="runs-index-island"');
+    const attributionAt = html.indexOf('data-testid="runs-index-attribution"');
+    expect(heroAt).toBeGreaterThan(-1);
+    expect(heroAt).toBeLessThan(islandAt);
+    expect(islandAt).toBeLessThan(attributionAt);
+    expect(html).toContain(
+      '<video controls preload="metadata" src="https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4"',
+    );
+    expect(html).toContain('Demo recording · 2:19.');
+  });
+
   it('renders the SSR projection with tracker rows and no per-stage blocks', async () => {
     const response = await fetchPage('/runs/');
     const html = await response.text();

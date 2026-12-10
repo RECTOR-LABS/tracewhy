@@ -25,8 +25,7 @@ const entries = await loadRunsIndex(await servingDb());
     <p class="font-mono text-2xs text-content-muted">
       last 50 runs, newest first · evidence permalinks at {'/runs/{run_id}/'}
     </p>
-    <RunsIndexIsland client:load runs={entries} />
-    <figure class="flex flex-col gap-2">
+    <figure class="flex flex-col gap-2" data-testid="hero-demo">
       <video
         controls
         preload="metadata"
@@ -37,6 +36,7 @@ const entries = await loadRunsIndex(await servingDb());
         Demo recording · 2:19.
       </figcaption>
     </figure>
+    <RunsIndexIsland client:load runs={entries} />
     <p class="font-mono text-2xs text-content-muted" data-testid="runs-index-attribution">
       {'Data powered by '}
       <a href="https://www.coingecko.com" class="underline underline-offset-2 hover:text-content-default">CoinGecko API</a>
