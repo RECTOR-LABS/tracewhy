@@ -213,3 +213,14 @@ tracewhy verify --run-id <run_id>            # → re-derives raw/canonical/grap
 - Provider hosts are fixed allowlists; news URLs are displayed as text and never fetched, eliminating arbitrary SSRF and most of the prompt-injection surface. News/insight text is bounded, sanitized, and treated as untrusted source evidence — never as instructions.
 - The narration LLM has no tools, no network access, and no write path. Deterministic validation, not model cooperation, is the security boundary.
 - Dependencies are pinned and lockfile-verified; the Meteora decoder is read-only with a version-matched IDL.
+
+## Limitations
+
+What TraceWhy deliberately does not do — scope by design, not by omission:
+
+- **One token, one pool, one schedule.** The verifier runs against exactly one pre-registered CoinGecko coin ID, one Solana mint, and one pre-registered Meteora DLMM pool on a fixed cadence (behavior contract above). It is not a screener, a multi-asset monitor, or an on-demand lookup — breadth was traded for depth and admissibility.
+- **Read-only by construction.** The agent never trades, signs, holds keys, or moves funds. It observes, verifies, and publishes; there is no execution path to harden because none exists.
+- **Reference semantics are session-date-scoped.** A verified reference checkpoint covers its session evening, the next full day, and the following pre-market — after that, off-hours surfaces render the honest `STALE_REFERENCE` block until the next in-window Gate C run records a fresh checkpoint. The block is a feature: unverified reference data is never shown as current.
+- **The narration model writes no prose.** The LLM selects pre-approved hypotheses and deterministic template sentence IDs only; a model outage or rejection degrades the narration, never the evidence graph, numbers, or verdict (per-run deterministic fallback exists; a deterministic-only build is never presented as the AI submission).
+- **A quiet tape publishes quiet receipts.** Evidence sufficiency is threshold-gated — thin volume, stale candles, or coverage shortfalls publish as insufficient-evidence or failed status notes, never as forced explanations. `CAUSE_UNKNOWN` is a first-class, permanent outcome.
+- **Single-chain, single-venue decode.** Account decoding supports the one pre-registered pool's layout (Meteora DLMM, version-matched IDL) on Solana; other chains, venues, and account layouts are unsupported by design — the verifier publishes its identity-mismatch and decode-failure states instead of guessing.
