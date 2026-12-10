@@ -4,6 +4,8 @@
 
 > **Status: implemented, deployed, demo recorded.** The agent runs in production — the live evidence index is at **https://tracewhy.rectorspace.com** — and the 2:19 demo recording is done ([watch it](https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4)). Every run publishes a full evidence receipt whether it succeeds or fails; this README describes the shipped build, with the design of record in `docs/` and Day-1 gate outcomes in `evidence/day-1/`.
 
+**UI stack (pinned):** Astro SSR (Vercel adapter) serving artifacts from Turso · **shadcn/ui** (`new-york-v4` registry) · **Tailwind CSS v4** (CSS-first `@theme inline`, semantic OKLCH tokens, class dark mode) · **Radix UI** primitives · Lucide icons · sonner. Evidence permalinks (`/runs/{id}`) render as pure zero-JS SSR HTML under CSP `connect-src 'none'`; the runs index hydrates shadcn islands from SSR-serialized props only — no client-side fetching anywhere (SPEC-FE §9.1). Design language adapted from dub (patterns/tokens only — AGPL discipline), Tremor Raw (Apache-2.0, headers retained), shadcn/ui (MIT), and Cal.com (MIT, re-implemented patterns) — see `docs/SPEC-UIUX.md` §16 and `docs/DESIGN-ADR.md` ADR-10.
+
 ## Screenshots
 
 ![Runs index — the last 50 runs, newest first, failed ticks shown as named states](docs/design/shots/runs-index-1280x800.png)
@@ -34,8 +36,6 @@ Environment variables come from [`.env.example`](.env.example) — names only he
 | `TICK_TRIGGER_SECRET` / `CRON_SECRET` | Auth for the manual tick trigger and scheduled-tick routes |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Post-publication push delivery (optional) |
 | `TRACEWHY_PERMALINK_BASE` | Canonical base URL stamped into published permalinks |
-
-**UI stack (pinned):** Astro SSR (Vercel adapter) serving artifacts from Turso · **shadcn/ui** (`new-york-v4` registry) · **Tailwind CSS v4** (CSS-first `@theme inline`, semantic OKLCH tokens, class dark mode) · **Radix UI** primitives · Lucide icons · sonner. Evidence permalinks (`/runs/{id}`) render as pure zero-JS SSR HTML under CSP `connect-src 'none'`; the runs index hydrates shadcn islands from SSR-serialized props only — no client-side fetching anywhere (SPEC-FE §9.1). Design language adapted from dub (patterns/tokens only — AGPL discipline), Tremor Raw (Apache-2.0, headers retained), shadcn/ui (MIT), and Cal.com (MIT, re-implemented patterns) — see `docs/SPEC-UIUX.md` §16 and `docs/DESIGN-ADR.md` ADR-10.
 
 ---
 
