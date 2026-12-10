@@ -16,6 +16,12 @@ const entries = await loadRunsIndex(await servingDb());
 <Base title="Runs — TraceWhy">
   <main class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8" data-testid="runs-index">
     <h1 class="text-lg font-semibold text-content-emphasis">Runs</h1>
+    <p class="text-sm leading-relaxed text-content-default">
+      TraceWhy watches one pre-registered Solana token on a fixed schedule and
+      publishes an evidence-linked note for every tick: what changed, what else
+      happened at the time, and what the evidence can actually support — never
+      an invented cause. Failed runs are published as named states, not hidden.
+    </p>
     <p class="font-mono text-2xs text-content-muted">
       last 50 runs, newest first · evidence permalinks at {'/runs/{run_id}/'}
     </p>
@@ -31,5 +37,13 @@ const entries = await loadRunsIndex(await servingDb());
         Demo recording · 2:19.
       </figcaption>
     </figure>
+    <p class="font-mono text-2xs text-content-muted" data-testid="runs-index-attribution">
+      {'Data powered by '}
+      <a href="https://www.coingecko.com" class="underline underline-offset-2 hover:text-content-default">CoinGecko API</a>
+      {' · '}
+      {'On-chain data provided by '}
+      <a href="https://www.geckoterminal.com" class="underline underline-offset-2 hover:text-content-default">GeckoTerminal</a>
+      {' · independent Solana RPC evidence labeled separately on every run.'}
+    </p>
   </main>
 </Base>

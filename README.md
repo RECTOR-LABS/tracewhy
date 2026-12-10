@@ -2,7 +2,38 @@
 
 **A scheduled, fail-closed Solana evidence agent.** TraceWhy answers one narrow question about one pre-registered Solana token — *"What changed, what else happened at the time, and what can we actually say about it?"* — without inventing causation. Every tick — one stateless serverless function invocation on Vercel (Vercel Cron, all state and published bytes in Turso/libSQL) — it acquires bounded CoinGecko market evidence, independently verifies the token and pool on Solana via read-only RPC, builds a deterministic evidence graph, and publishes one evidence-linked note (served by an Astro SSR app that renders the canonical bytes from Turso) that visibly separates observed facts, contemporaneous events, and unproven candidate explanations — then, strictly after publication, delivers a short validated summary + permalink of the artifact to a pre-registered Telegram chat (Telegram-only in the hackathon slice; `docs/SPEC-BE.md` §22).
 
-> **Status: docs-only baseline.** This repository currently contains the product documentation set only. There is no product code, no dependencies, and no runnable artifact yet. Implementation begins only after RECTOR approves the design and the Day-1 verification gates (see `docs/SPEC-BE.md`, §Gates). Everything below describes the committed design and the submission contract the implementation must satisfy.
+> **Status: implemented, deployed, demo recorded.** The agent runs in production — the live evidence index is at **https://tracewhy.rectorspace.com** — and the 2:19 demo recording is done ([watch it](https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4)). Every run publishes a full evidence receipt whether it succeeds or fails; this README describes the shipped build, with the design of record in `docs/` and Day-1 gate outcomes in `evidence/day-1/`.
+
+## Screenshots
+
+![Runs index — the last 50 runs, newest first, failed ticks shown as named states](docs/design/shots/runs-index-1280x800.png)
+![Run evidence permalink — fact table with hash-linked citations, attribution, timeline](docs/design/shots/run-sufficient-1280x800.png)
+![Failed run — STALE_DATA rendered as a named operational state; no explanatory note exists](docs/design/shots/run-failed-1280x800.png)
+![Landing view — dark register](docs/design/shots/landing-1280x800.png)
+
+## Setup
+
+Requires Node 20+ and pnpm. No key is needed to build or serve; the app needs its environment configured to publish or render runs.
+
+```sh
+pnpm install    # install pinned dependencies
+pnpm build      # Astro SSR build (Vercel adapter) → dist/
+pnpm start      # serve the build: node dist/server/entry.mjs
+```
+
+Other scripts: `pnpm lint`, `pnpm typecheck`, `pnpm test` (vitest), `pnpm build:test`.
+
+Environment variables come from [`.env.example`](.env.example) — names only here; never commit real values:
+
+| Variable | Purpose |
+|---|---|
+| `COINGECKO_PRO_API_KEY` | CoinGecko Analyst/Pro key (header auth, server-side only) |
+| `SOLANA_RPC_PRIMARY_URL` / `SOLANA_RPC_FALLBACK_URL` | Read-only Solana RPC endpoints (fixed allowlist) |
+| `TRACEWHY_LLM_API_KEY` | Narration-model key (no tools, no network access) |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | Turso/libSQL database holding state and published artifacts |
+| `TICK_TRIGGER_SECRET` / `CRON_SECRET` | Auth for the manual tick trigger and scheduled-tick routes |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Post-publication push delivery (optional) |
+| `TRACEWHY_PERMALINK_BASE` | Canonical base URL stamped into published permalinks |
 
 **UI stack (pinned):** Astro SSR (Vercel adapter) serving artifacts from Turso · **shadcn/ui** (`new-york-v4` registry) · **Tailwind CSS v4** (CSS-first `@theme inline`, semantic OKLCH tokens, class dark mode) · **Radix UI** primitives · Lucide icons · sonner. Evidence permalinks (`/runs/{id}`) render as pure zero-JS SSR HTML under CSP `connect-src 'none'`; the runs index hydrates shadcn islands from SSR-serialized props only — no client-side fetching anywhere (SPEC-FE §9.1). Design language adapted from dub (patterns/tokens only — AGPL discipline), Tremor Raw (Apache-2.0, headers retained), shadcn/ui (MIT), and Cal.com (MIT, re-implemented patterns) — see `docs/SPEC-UIUX.md` §16 and `docs/DESIGN-ADR.md` ADR-10.
 
@@ -132,20 +163,20 @@ A run can only become `CONTEXT_SUFFICIENT` when identity, pool ownership, raw re
 
 ## Submission checklist
 
-Mapped 1:1 to the listing's requirements. Status reflects the docs-only baseline.
+Mapped 1:1 to the listing's requirements. Status reflects the implemented, deployed build (2026-12-10).
 
 | # | Listing requirement | Where satisfied | Status |
 |---|---|---|---|
-| 1 | Link to live app or demo (repo link sanctioned for agents/bots) | Production URL **https://tracewhy.rectorspace.com** — hosted evidence-page archive on Vercel Pro (LABS-1); DNS via Cloudflare/rectorspace.com at deployment; repo is the sanctioned fallback (ADR-7, `docs/PRD.md` §Hosting) | Planned — decision recorded in ADR-7 |
+| 1 | Link to live app or demo (repo link sanctioned for agents/bots) | Production URL **https://tracewhy.rectorspace.com** — hosted evidence-page archive on Vercel Pro (LABS-1); DNS via Cloudflare/rectorspace.com; repo is the sanctioned fallback (ADR-7, `docs/PRD.md` §Hosting) | Done — live |
 | 2 | Public repository | This repo | Ready |
-| 3 | Demo video ≤ 3 minutes, viewable by anyone with the link | Storyboard in `docs/SPEC-UIUX.md` §Demo storyboard (exactly 3:00) | Planned — recorded after fresh-run capture |
-| 4 | README with setup instructions | This document + `docs/SPEC-BE.md` §Operations | This baseline; finalized with code |
+| 3 | Demo video ≤ 3 minutes, viewable by anyone with the link | 2:19 recording: [tracewhy-demo.mp4](https://aao9jkiaxyqpjdby.public.blob.vercel-storage.com/demo/tracewhy-demo.mp4) — also embedded on the live runs index; storyboard of record `docs/SPEC-UIUX.md` §Demo storyboard | Done — recorded (2:19) |
+| 4 | README with setup instructions | This document — §Setup above; operations detail in `docs/SPEC-BE.md` §Operations | Ready |
 | 5 | `.env.example` with no real keys | [`.env.example`](.env.example) — variable names only | Ready |
 | 6 | "How CoinGecko API is used" section | This document, above | Ready |
 | 7 | "How Solana is used" section | This document, above | Ready |
-| 8 | Two to four screenshots/GIFs | Config/graph/note/replay views per `docs/SPEC-UIUX.md` screen inventory | Planned — captured from live runs |
+| 8 | Two to four screenshots/GIFs | Four screenshots embedded in §Screenshots above (`docs/design/shots/`): runs index, a sufficient-run permalink, a failed run, landing | Done — captured from live production runs |
 | — | Brand assets (not listing-required; product polish) | Logo (SVG wordmark + mark), favicon set, og-image — spec in `docs/SPEC-UIUX.md` §Brand assets | Planned — built at implementation phase, before demo recording |
-| 9 | Attribution wherever data is shown | FR-24 in `docs/SPEC-BE.md`; placement rules in `docs/SPEC-UIUX.md` | Specified |
+| 9 | Attribution wherever data is shown | Server-injected per run from the manifest (FR-24, `docs/SPEC-BE.md`); reference page at `/docs/attribution`; attribution line on the runs index | Done — exact strings, official unmodified marks |
 | 10 | All product work new from 2026-12-01 | TraceWhy is an all-new project; no pre-existing component exists, so no separate-features section is required | Stated |
 | 11 | One project, one track | Entered in AI Agents only | Stated |
 | 12 | No leaked keys or fabricated results | Secret-redaction release gate in `docs/SPEC-BE.md` §Security; `DEMO SCHEDULE` labeling above | Enforced by design |
