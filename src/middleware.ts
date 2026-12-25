@@ -48,6 +48,21 @@ function islandCsp(response: { headers: { get(name: string): string | null } }):
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  // Parked gate (2026-12-25): every /api/* route returns 410 before any
+  // handler, provider, DB, or KV work runs. `API_PARKED=0` disables it
+  // (e.g. the HTTP test harness); unset or any other value keeps it on.
+  if (
+    (context.url.pathname === '/api' || context.url.pathname.startsWith('/api/')) &&
+    process.env.API_PARKED !== '0'
+  ) {
+    return new Response(JSON.stringify({ status: 'parked', reason: 'project parked — hackathon wind-down 2026-12-25' }), {
+      status: 410,
+      headers: new Headers({
+        'content-type': 'application/json',
+        'content-security-policy': STRICT_CSP,
+      }),
+    });
+  }
   try {
     const response = await next();
     const csp = islandRegister(context.url.pathname) ? islandCsp(response) : STRICT_CSP;

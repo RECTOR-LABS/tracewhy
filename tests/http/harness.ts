@@ -139,6 +139,9 @@ async function startServer(): Promise<{ server: ChildProcess; dir: string }> {
       // reads these names and treats an empty value as unconfigured.
       TELEGRAM_BOT_TOKEN: '',
       TELEGRAM_CHAT_ID: '',
+      // Parked API gate (2026-12-25) is default-on; the harness exercises
+      // the real /api handlers, so disable it for the test server.
+      API_PARKED: '0',
     },
     stdio: 'ignore',
   });
